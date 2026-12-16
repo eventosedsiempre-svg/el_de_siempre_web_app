@@ -50,12 +50,34 @@ function pizzasPorPack(nombre) {
 // Los pedidos nuevos traen items_detalle; los viejos solo el texto "Pizza Muzzarella x2, ..."
 function itemsDePedido(p) {
   if (Array.isArray(p.items_detalle) && p.items_detalle.length) {
-    return p.items_detalle.map(i => ({ nombre: i.name, cantidad: Number(i.qty) || 1, precio: Number(i.precio_original ?? i.price) || 0 }));
+    return p.items_detalle.map(i => ({
+      nombre: i.name, cantidad: Number(i.qty) || 1, precio: Number(i.precio_original ?? i.price) || 0,
+      // El pack "10 pizzas a elección" trae los gustos que eligió el cliente
+      ...(Array.isArray(i.gustos) && i.gustos.length
+        ? { gustos: i.gustos.map(g => ({ nombre: g.name, cantidad: Number(g.qty) || 0 })).filter(g => g.cantidad > 0) } : {}),
+    }));
   }
   return String(p.items || '').split(', ').filter(Boolean).map(t => {
     const m = t.match(/^(.*) x(\d+)$/);
     return m ? { nombre: m[1], cantidad: Number(m[2]) } : { nombre: t, cantidad: 1 };
   });
+}
+
+// Gustos de un pack, por unidad de pack: los que eligió el cliente, o el del nombre ("Muzzarella x10" → Muzzarella x10)
+function gustosDePack(item) {
+  if (item.gustos && item.gustos.length) return item.gustos;
+  if (categoriaDe(item.nombre) !== 'Promo Pizza (bundle)') return [];
+  const m = item.nombre.match(/^(.+) x(\d+)$/);
+  return m ? [{ nombre: m[1], cantidad: Number(m[2]) }] : [];
+}
+
+const gustoCorto = nombre => String(nombre).replace(/^Pizza /i, '');
+
+// "10 pizzas a elección x1 (Muzzarella x4, Provolone x6)"
+function textoItem(i) {
+  const base = i.nombre + ' x' + i.cantidad;
+  if (!i.gustos || !i.gustos.length) return base;
+  return base + ' (' + i.gustos.map(g => gustoCorto(g.nombre) + ' x' + g.cantidad).join(', ') + ')';
 }
 
 // Columnas de la hoja Pedidos (A:P). La fecha va como texto 'AAAA-MM-DD' y se convierte al escribir.
@@ -83,16 +105,23 @@ function filaPedido(p, clienteNuevo) {
     descuento,
     Number(p.total) || 0,
     items.length,
-    items.map(i => i.nombre + ' x' + i.cantidad).join('; '),
+    items.map(textoItem).join('; '),
   ];
 }
 
-// Columnas de la hoja Detalle Items (A:H), una fila por producto
+// Columnas de la hoja Detalle Items (A:H), una fila por producto.
+// Después de cada pack va una fila por gusto ("Pizza Muzzarella (en pack)", categoría "Pizza en pack")
+// con las pizzas de ese gusto y 0 en pizzas equivalentes, para que los totales del Resumen Semanal no cambien.
 function filasItems(p) {
-  return itemsDePedido(p).map(i => [
-    p.id, p.fecha, semanaDe(p.fecha), p.estado || 'Recibido',
-    i.nombre, categoriaDe(i.nombre), i.cantidad, pizzasPorPack(i.nombre) * i.cantidad,
-  ]);
+  const comunes = [p.id, p.fecha, semanaDe(p.fecha), p.estado || 'Recibido'];
+  const filas = [];
+  itemsDePedido(p).forEach(i => {
+    filas.push([...comunes, i.nombre, categoriaDe(i.nombre), i.cantidad, pizzasPorPack(i.nombre) * i.cantidad]);
+    gustosDePack(i).forEach(g => {
+      filas.push([...comunes, 'Pizza ' + gustoCorto(g.nombre) + ' (en pack)', 'Pizza en pack', g.cantidad * i.cantidad, 0]);
+    });
+  });
+  return filas;
 }
 
 // ===== PLANILLA =====
@@ -225,4 +254,4 @@ function ampliarResumenes() {
   ampliar(ss.getSheetByName(HOJA_PRODUCTOS), 'C2:D2', '$B$2:$B$29,', '$B$2:$B$300,', 'p');
 }
 
-if (typeof module !== 'undefined') module.exports = { semanaDe, categoriaDe, pizzasPorPack, itemsDePedido, filaPedido, filasItems };
+if (typeof module !== 'undefined') module.exports = { semanaDe, categoriaDe, pizzasPorPack, itemsDePedido, gustosDePack, filaPedido, filasItems };

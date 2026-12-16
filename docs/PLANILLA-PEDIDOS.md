@@ -3,7 +3,7 @@
 Cada 10 minutos la planilla **"El de Siempre - Pedidos y Detalle de Productos"** trae los pedidos nuevos de la web:
 
 - **Pedidos**: una fila por pedido (queda ordenada de más nuevo a más viejo).
-- **Detalle Items**: una fila por producto, con la categoría y las pizzas de cada pack.
+- **Detalle Items**: una fila por producto, con la categoría y las pizzas de cada pack. Después de cada pack va una fila por gusto (por ejemplo "Pizza Muzzarella (en pack)", categoría "Pizza en pack"), así se ve cuántas de cada gusto salieron en packs.
 - **Resumen Semanal** y **Resumen por Producto**: se agregan solas las semanas y los productos nuevos.
 - Si cambiás el estado de un pedido en el panel de admin (En preparación, En camino, Entregado, Cancelado), se actualiza en la planilla.
 
@@ -47,3 +47,8 @@ Apps Script → **Ejecuciones** (a la izquierda) muestra cada corrida y el error
 - Corre bien pero no trae nada: revisar que la clave esté copiada completa, sin espacios.
 
 Para apagarlo: Apps Script → **Activadores** (reloj) → borrar el de `sincronizarPedidos`.
+- Las filas de gustos de pack tienen 0 en *Pizzas equivalentes* y categoría propia, así que no cambian los totales del Resumen Semanal. En **Resumen por Producto** aparecen como productos aparte ("Pizza Provolone (en pack)").
+- Los packs "10 pizzas a elección" pedidos antes del 16/12/2026 no tienen gustos guardados, así que solo tienen la fila del pack.
+
+## Actualizar el script
+Cuando cambia `apps-script/planilla-pedidos.js`: **Extensiones → Apps Script**, borrar todo `Código.gs`, pegar la versión nueva y **Guardar**. No hace falta correr `instalar` de nuevo.

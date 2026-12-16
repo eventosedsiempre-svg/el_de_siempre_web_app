@@ -47,5 +47,27 @@ test('pedido viejo sin precios: subtotal sale del total, con envío y promo', ()
   assert.deepEqual(filasItems(p), [
     ['#EDS-1', '2026-11-05', '02/11/2026 - 08/11/2026', 'Recibido', 'Pizza Muzzarella', 'Pizza', 3, 0],
     ['#EDS-1', '2026-11-05', '02/11/2026 - 08/11/2026', 'Recibido', 'Muzzarella x5', 'Promo Pizza (bundle)', 2, 10],
+    ['#EDS-1', '2026-11-05', '02/11/2026 - 08/11/2026', 'Recibido', 'Pizza Muzzarella (en pack)', 'Pizza en pack', 10, 0],
   ]);
+});
+
+test('pack a elección: una fila por gusto y los gustos en el texto del pedido', () => {
+  const p = { id: '#EDS-2', fecha: '2026-12-18', registrado: true, cliente: 'Ana', email: 'a@a.com', estado: 'Recibido',
+    zona: 'Retiro', direccion: 'Retiro en local', total: 212500, envio: 0, descuento: 0, promo_descuento: 0,
+    items_detalle: [{ name: '10 pizzas a elección', qty: 2, price: 106250, precio_original: 106250,
+      gustos: [{ id: 4, name: 'Pizza Muzzarella', qty: 4 }, { id: 8, name: 'Pizza Provolone', qty: 6 }] },
+      { name: 'Pizza Fugazzeta', qty: 1, price: 11500, precio_original: 11500 }] };
+  assert.equal(filaPedido(p, false)[15], '10 pizzas a elección x2 (Muzzarella x4, Provolone x6); Pizza Fugazzeta x1');
+  const c = ['#EDS-2', '2026-12-18', '14/12/2026 - 20/12/2026', 'Recibido'];
+  assert.deepEqual(filasItems(p), [
+    [...c, '10 pizzas a elección', 'Promo Pizza (bundle)', 2, 20],
+    [...c, 'Pizza Muzzarella (en pack)', 'Pizza en pack', 8, 0],
+    [...c, 'Pizza Provolone (en pack)', 'Pizza en pack', 12, 0],
+    [...c, 'Pizza Fugazzeta', 'Pizza', 1, 0],
+  ]);
+});
+
+test('pack a elección viejo sin gustos: solo la fila del pack', () => {
+  const p = { id: '#EDS-3', fecha: '2026-12-01', estado: 'Entregado', items_detalle: [{ name: '10 pizzas a elección', qty: 1, price: 106250 }] };
+  assert.deepEqual(filasItems(p).map(f => f[4]), ['10 pizzas a elección']);
 });
