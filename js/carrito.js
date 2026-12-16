@@ -93,6 +93,16 @@ function envioGratisInfo(totalSinEnvio, minimo) {
   return { gratis: falta === 0, falta, pct: Math.min(100, Math.round((total / minimo) * 100)) };
 }
 
+// Mensaje que el cliente manda por WhatsApp al confirmar: número, total, zona y qué pidió (con los gustos del pack)
+function mensajeWhatsappPedido(num, total, zona, items) {
+  const lineas = (items || []).map(i => {
+    const gustos = gustosTexto(i.gustos);
+    return '- ' + i.name + ' x' + i.qty + (gustos ? ': ' + gustos : '');
+  });
+  return 'Hola! Confirmé mi pedido ' + num + ' por $' + Number(total).toLocaleString('es-AR') + ' (' + zona + ').' +
+    (lineas.length ? '\nMi pedido:\n' + lineas.join('\n') : '') + '\n¡Gracias!';
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { cartKey, nombreGusto, gustosTexto, gustosDisponibles, validarGustos, serializeCart, restoreCart, envioGratisInfo };
+  module.exports = { mensajeWhatsappPedido, cartKey, nombreGusto, gustosTexto, gustosDisponibles, validarGustos, serializeCart, restoreCart, envioGratisInfo };
 }

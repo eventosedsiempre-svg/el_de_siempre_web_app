@@ -914,7 +914,7 @@ async function confirmOrder() {
     if (addr) await saveCheckoutAddress(addr);
 
     document.getElementById('orderNum').textContent = num;
-    const msg = encodeURIComponent('Hola! Confirmé mi pedido ' + num + ' por $' + total.toLocaleString('es-AR') + ' (' + zoneName + '). ¡Gracias!');
+    const msg = encodeURIComponent(mensajeWhatsappPedido(num, total, zoneName, cart));
     document.getElementById('waConfirmBtn').href = 'https://wa.me/' + WA_NUMBER + '?text=' + msg;
 
     storageSet(LAST_ORDER_KEY, { id: num, fecha, items: serializeCart(cart), texto: itemsList });

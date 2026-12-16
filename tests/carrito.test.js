@@ -1,6 +1,6 @@
 const test   = require('node:test');
 const assert = require('node:assert/strict');
-const { cartKey, gustosTexto, gustosDisponibles, validarGustos, serializeCart, restoreCart, envioGratisInfo } = require('../js/carrito.js');
+const { mensajeWhatsappPedido, cartKey, gustosTexto, gustosDisponibles, validarGustos, serializeCart, restoreCart, envioGratisInfo } = require('../js/carrito.js');
 const { parseOrderItems, buildRepeatItems } = require('../js/pedidos.js');
 
 const pack = { id: 3, name: '10 pizzas a elección', price: 106250, cat: 'PROMOCIONES', armar: { cantidad: 10, cat: 'PIZZAS' } };
@@ -67,4 +67,14 @@ test('barra de envío gratis', () => {
   assert.deepEqual(envioGratisInfo(100000, 150000), { gratis: false, falta: 50000, pct: 67 });
   assert.deepEqual(envioGratisInfo(150000, 150000), { gratis: true, falta: 0, pct: 100 });
   assert.deepEqual(envioGratisInfo(0, 150000), { gratis: false, falta: 150000, pct: 0 });
+});
+
+test('mensaje de WhatsApp con el detalle del pack', () => {
+  const items = [
+    { name: '10 pizzas a elección', qty: 1, gustos: [{ id: 4, name: 'Pizza Muzzarella', qty: 4 }, { id: 8, name: 'Pizza Provolone', qty: 6 }] },
+    { name: 'Muzzarella x10', qty: 1 },
+  ];
+  const m = mensajeWhatsappPedido('#EDS-12345', 199750, 'Retiro en Rincón de Milberg', items);
+  assert.equal(m.split('\n')[0], 'Hola! Confirmé mi pedido #EDS-12345 por $' + (199750).toLocaleString('es-AR') + ' (Retiro en Rincón de Milberg).');
+  assert.deepEqual(m.split('\n').slice(1), ['Mi pedido:', '- 10 pizzas a elección x1: Muzzarella x4, Provolone x6', '- Muzzarella x10 x1', '¡Gracias!']);
 });
