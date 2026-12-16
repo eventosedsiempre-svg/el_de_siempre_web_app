@@ -45,3 +45,14 @@ test('solo Entregado y una sola vez', () => {
   const pedidos = [{ id: '#A', estado: 'Entregado' }, { id: '#B', estado: 'Recibido' }, { id: '#C', estado: 'Entregado' }];
   assert.deepEqual(pendientes(pedidos, new Set(['#C'])).map(p => p.id), ['#A']);
 });
+
+test('pack de 10 armado: descuenta por gusto con items_detalle[].gustos', () => {
+  const p = { id: '#EDS-2', fecha: '2026-12-16', cliente: 'Ana', estado: 'Entregado',
+    items_detalle: [
+      { name: '10 pizzas a elección', qty: 2, gustos: [{ id: 4, name: 'Pizza Muzzarella', qty: 6 }, { id: 10, name: 'Pizza 4 quesos', qty: 4 }] },
+      { name: 'Pizza Muzzarella', qty: 1 },
+    ] };
+  const filas = filasStock(p, '16/12/2026');
+  assert.deepEqual(filas.map(f => [f[2], f[3]]), [['Muzza', -13], ['4Q', -8]]);
+  assert.ok(filas.every(f => !/cambiar el sabor/.test(f[6])));
+});

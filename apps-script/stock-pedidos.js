@@ -19,7 +19,7 @@ const HOJA_MOV        = 'MOV STOCK';
 const HOJA_CONTROL    = 'PEDIDOS WEB DESCONTADOS';
 const TIPO            = 'Pedido semanal';   // STOCK AL DIA suma "Pedido semanal" + "Pedido mayorista"
 const CARGADO_POR     = 'Web';
-const SABOR_A_DEFINIR = 'A definir';        // "10 pizzas a elección": la web no guarda los gustos
+const SABOR_A_DEFINIR = 'A definir';        // pack "a elección" de pedidos viejos, que no guardaban los gustos
 
 // ===== CÁLCULOS (sin tocar la planilla, se prueban en tests/stock.test.js) =====
 
@@ -53,7 +53,8 @@ function saborDe(nombre) {
 // Los pedidos nuevos traen items_detalle; los viejos solo el texto "Pizza Muzzarella x2, ..."
 function itemsDePedido(p) {
   if (Array.isArray(p.items_detalle) && p.items_detalle.length) {
-    return p.items_detalle.map(i => ({ nombre: i.name, cantidad: Number(i.qty) || 1 }));
+    return p.items_detalle.map(i => ({ nombre: i.name, cantidad: Number(i.qty) || 1,
+      ...(Array.isArray(i.gustos) && i.gustos.length ? { gustos: i.gustos } : {}) }));
   }
   return String(p.items || '').split(', ').filter(Boolean).map(t => {
     const m = t.match(/^(.*) x(\d+)$/);
@@ -70,16 +71,26 @@ function diaMes(fecha) {
 // Filas de MOV STOCK (A:G) para un pedido, una por sabor. hoy = texto 'dd/mm/aaaa'
 function filasStock(p, hoy) {
   const porSabor = new Map(), detalle = new Map();
+  const sumar = (sabor, pizzas, texto) => {
+    porSabor.set(sabor, (porSabor.get(sabor) || 0) + pizzas);
+    detalle.set(sabor, (detalle.get(sabor) || []).concat(texto));
+  };
   itemsDePedido(p).forEach(i => {
+    // Pack armado: los gustos elegidos vienen en items_detalle[].gustos ({ name, qty } por pack)
+    if (i.gustos) {
+      i.gustos.forEach(g => {
+        const s = saborDe(g.name);
+        if (s) sumar(s.sabor, s.pizzas * (Number(g.qty) || 0) * i.cantidad, i.nombre + ': ' + g.name + ' x' + g.qty);
+      });
+      return;
+    }
     const s = saborDe(i.nombre);
-    if (!s) return;
-    porSabor.set(s.sabor, (porSabor.get(s.sabor) || 0) + s.pizzas * i.cantidad);
-    detalle.set(s.sabor, (detalle.get(s.sabor) || []).concat(i.nombre + ' x' + i.cantidad));
+    if (s) sumar(s.sabor, s.pizzas * i.cantidad, i.nombre + ' x' + i.cantidad);
   });
   const referencia = (String(p.cliente || 'Cliente web').trim().toUpperCase() + ' ' + diaMes(p.fecha)).trim();
   return [...porSabor].map(([sabor, pizzas]) => [
     hoy, TIPO, sabor, -pizzas, referencia, CARGADO_POR,
-    'Pedido web ' + p.id + (sabor === SABOR_A_DEFINIR ? ' — la web no guarda los gustos: cambiar el sabor' : '')
+    'Pedido web ' + p.id + (sabor === SABOR_A_DEFINIR ? ' — el pedido no trae los gustos: cambiar el sabor' : '')
       + (detalle.get(sabor).length > 1 || sabor === SABOR_A_DEFINIR ? ' (' + detalle.get(sabor).join(', ') + ')' : ''),
   ]);
 }

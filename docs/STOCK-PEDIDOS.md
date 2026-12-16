@@ -5,7 +5,7 @@ Cuando marcás un pedido como **Entregado** en el panel de admin, la planilla **
 Cómo funciona:
 - Una fila por sabor: Fecha = el día que se marcó Entregado, Tipo **Pedido semanal** (lo suma STOCK AL DIA), Cantidad en negativo, Referencia = **CLIENTE día/mes del pedido** (ej. `MIGUEL QUEROL 11/12`), Cargado por **Web**, y en Notas el número de pedido.
 - Los packs cuentan las pizzas: *Muzzarella x5* descuenta 5 Muzza.
-- **10 pizzas a elección**: la web no guarda qué gustos eligió el cliente, así que va como sabor **A definir** (−10). Hay que cambiarle el sabor a mano (o partir la fila por gusto) para que lo cuente STOCK AL DIA.
+- **10 pizzas a elección**: si el pedido trae los gustos elegidos (packs armados con el carrito nuevo), se descuenta por gusto. Si no los trae, va como sabor **A definir** (−10) y hay que cambiarle el sabor a mano (o partir la fila por gusto) para que lo cuente STOCK AL DIA.
 - Empanadas, tartas, milanesas y pizzas **SIN TACC** no se cargan (no están en este stock).
 - Cada pedido se descuenta **una sola vez**, aunque lo marques Entregado dos veces: los ya descontados quedan en la hoja **PEDIDOS WEB DESCONTADOS**.
 - La web avisa al instante; además la planilla revisa sola cada 15 minutos, por si el aviso no llegó.
