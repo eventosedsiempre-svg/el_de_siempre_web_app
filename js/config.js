@@ -17,4 +17,4 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // Aplicación web del Apps Script de CONGELADOS EDS (docs/STOCK-PEDIDOS.md). Al marcar un pedido "Entregado"
 // en el panel, la web le avisa para que descuente el stock al instante. Vacío = no avisa (igual corre cada 15 min).
 // Es público a propósito: el aviso no lleva datos, la planilla lee los pedidos de Supabase con su propia clave.
-const STOCK_WEBHOOK_URL = '';
+const STOCK_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxLnYRttoGyiHLBaog8iIfMKxGS9mQ0jv59leWOUyhkJN-6aLNq8C_5EZ07ELHh1rYD/exec';

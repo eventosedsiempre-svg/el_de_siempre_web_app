@@ -134,7 +134,10 @@ function descontarEntregados() {
   if (!lock.tryLock(30000)) return;
   try {
     const ss      = SpreadsheetApp.getActiveSpreadsheet();
-    const control = hojaControl();
+    // Sin la hoja de control todavía no se corrió instalar: no se descuenta nada,
+    // porque se descontarían de nuevo todos los pedidos ya entregados.
+    const control = ss.getSheetByName(HOJA_CONTROL);
+    if (!control) throw new Error('Falta ejecutar instalar (ver docs/STOCK-PEDIDOS.md)');
     const nuevos  = pendientes(traerPedidos(), idsDescontados(control));
     if (!nuevos.length) return;
     const hoy = hoyTexto();
