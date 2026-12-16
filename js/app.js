@@ -1661,7 +1661,15 @@ async function updateOrderStatus(id, status) {
     console.error('updateOrderStatus error:', error);
   } else {
     showToast('✓ Estado actualizado');
+    if (status === 'Entregado') avisarStock();
   }
+}
+
+// Le avisa a la planilla CONGELADOS EDS que descuente el stock (docs/STOCK-PEDIDOS.md).
+// Si el aviso falla no pasa nada: la planilla igual revisa sola cada 15 minutos.
+function avisarStock() {
+  if (typeof STOCK_WEBHOOK_URL === 'undefined' || !STOCK_WEBHOOK_URL) return;
+  fetch(STOCK_WEBHOOK_URL, { mode: 'no-cors' }).catch(e => console.warn('Aviso de stock no llegó:', e));
 }
 
 // ===== MEDIA =====
