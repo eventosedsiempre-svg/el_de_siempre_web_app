@@ -31,6 +31,7 @@ function parseOrderItems(order) {
       price: i.price == null ? null : Number(i.price),
       precio_original: i.precio_original == null ? null : Number(i.precio_original),
       promo: i.promo || null,
+      ...(Array.isArray(i.gustos) && i.gustos.length ? { gustos: i.gustos.map(g => ({ id: g.id ?? null, name: g.name || '', qty: Number(g.qty) || 0 })) } : {}),
     }));
   }
   return String(order?.items || '').split(',').map(s => s.trim()).filter(Boolean).map(item => {
@@ -40,7 +41,8 @@ function parseOrderItems(order) {
 }
 
 // Para "Repetir pedido": busca cada producto entre los activos de hoy (por id, o por nombre en los pedidos viejos).
-// Devuelve { toAdd: [{ id, qty }], skipped: [nombres que ya no están] }. El precio lo pone el carrito (precio actual).
+// Devuelve { toAdd: [{ id, qty, gustos? }], skipped: [nombres que ya no están] }. El precio lo pone el carrito (precio actual).
+// Los packs armados traen sus gustos: se suman solo si coinciden los mismos gustos (el carrito los vuelve a revisar).
 function buildRepeatItems(orderItems, activeProducts) {
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const toAdd = [];
@@ -50,9 +52,11 @@ function buildRepeatItems(orderItems, activeProducts) {
       ? activeProducts.find(x => x.id === item.id)
       : activeProducts.find(x => norm(x.name) === norm(item.name));
     if (!p) { skipped.push(item.name); return; }
-    const ex = toAdd.find(x => x.id === p.id);
+    const gustos = Array.isArray(item.gustos) && item.gustos.length ? item.gustos : null;
+    const mismo  = x => x.id === p.id && JSON.stringify(x.gustos || null) === JSON.stringify(gustos);
+    const ex = toAdd.find(mismo);
     if (ex) ex.qty += item.qty;
-    else toAdd.push({ id: p.id, qty: item.qty });
+    else toAdd.push(gustos ? { id: p.id, qty: item.qty, gustos } : { id: p.id, qty: item.qty });
   });
   return { toAdd, skipped };
 }

@@ -1,6 +1,7 @@
 // ============================================================
 // PRODUCTOS — editá precio, nombre, imagen acá directamente
 // img: ruta a la foto en images/productos/ — dejá '' si no hay foto
+// armar: { cantidad, cat } → pack que el cliente arma eligiendo los gustos (de esa categoría) hasta completar la cantidad
 // activo: false → el producto no se muestra en ningún lado (catálogo, home,
 //   buscador). Para volver a habilitarlo cambiá false por true o borrá activo.
 // ============================================================
@@ -8,7 +9,7 @@ const PRODUCTOS = [
   // PROMOCIONES
   { id: 1,  name: 'Muzzarella x5',                price: 49500,  cat: 'PROMOCIONES', emoji: '🔥', badge: 'promo',   img: 'images/productos/MUZZA-X5-MUZZA-X10.jpg' },
   { id: 2,  name: 'Muzzarella x10',               price: 93500,  cat: 'PROMOCIONES', emoji: '🔥', badge: 'promo',   img: 'images/productos/MUZZA-X5-MUZZA-X10.jpg' },
-  { id: 3,  name: '10 pizzas a elección',          price: 106250, cat: 'PROMOCIONES', emoji: '🔥', badge: 'promo',   img: 'images/productos/10-PIZZAS-A-ELECCION.jpg' },
+  { id: 3,  name: '10 pizzas a elección',          price: 106250, cat: 'PROMOCIONES', emoji: '🔥', badge: 'promo',   img: 'images/productos/10-PIZZAS-A-ELECCION.jpg', armar: { cantidad: 10, cat: 'PIZZAS' } },
   // PIZZAS
   { id: 4,  name: 'Pizza Muzzarella',              price: 11000, cat: 'PIZZAS',      emoji: '🍕', badge: '',        img: 'images/productos/MUZZARELLA.jpg' },
   { id: 5,  name: 'Pizza Jamón cocido',            price: 11500, cat: 'PIZZAS',      emoji: '🍕', badge: '',        img: 'images/productos/JAMON.jpg' },

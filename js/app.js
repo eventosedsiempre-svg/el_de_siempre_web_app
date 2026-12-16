@@ -30,6 +30,13 @@ let editingAddressId = null;
 let selectedAddressId = null;    // dirección guardada elegida en el checkout (null = nueva)
 
 let isAdmin = false;              // el usuario con sesión está en la tabla admins (ver supabase/seguridad.sql)
+let packProduct = null;           // pack que se está armando en el modal (ver armar en js/data.js)
+let packGustos = {};              // id del gusto → cantidad elegida en el pack
+
+// El carrito y el último pedido se guardan en este navegador (no hace falta cuenta)
+const CART_STORAGE_KEY = 'eds_carrito';
+const LAST_ORDER_KEY   = 'eds_ultimo_pedido';
+const CART_MAX_AGE_MS  = 30 * 24 * 60 * 60 * 1000;   // un carrito de hace más de 30 días se descarta
 
 // ===== UTILIDADES =====
 // TRANSICIÓN: mientras no se corra supabase/seguridad.sql, la base puede aceptar pedidos solo con la clave
@@ -89,6 +96,7 @@ async function init() {
   });
   ZONES    = ZONAS;
   COUPONS  = CUPONES;
+  loadSavedCart();
 
   document.getElementById('loadingScreen').style.display = 'none';
 
@@ -405,7 +413,7 @@ function openOrderDetail(o, forCustomer = false) {
   }
   document.getElementById('odItems').innerHTML   = items.map(item => `
     <div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px">
-      <span>${escapeHtml(item.name)} <span style="font-weight:600;color:var(--black)">x${item.qty}</span>${item.price != null ? `<span style="color:var(--gray);font-size:11px"> · ${item.precio_original > item.price ? `<s>${money(item.precio_original)}</s> ` : ''}$${item.price.toLocaleString('es-AR')} c/u</span>` : ''}${item.promo ? `<br><span class="promo-tag">🔥 ${escapeHtml(item.promo)}</span>` : ''}</span>
+      <span>${escapeHtml(item.name)} <span style="font-weight:600;color:var(--black)">x${item.qty}</span>${item.gustos ? `<br><span class="cart-item-gustos">${escapeHtml(gustosTexto(item.gustos))}</span>` : ''}${item.price != null ? `<span style="color:var(--gray);font-size:11px"> · ${item.precio_original > item.price ? `<s>${money(item.precio_original)}</s> ` : ''}$${item.price.toLocaleString('es-AR')} c/u</span>` : ''}${item.promo ? `<br><span class="promo-tag">🔥 ${escapeHtml(item.promo)}</span>` : ''}</span>
       <span style="font-weight:600;white-space:nowrap">${item.price != null ? '$' + (item.price * item.qty).toLocaleString('es-AR') : ''}</span>
     </div>`).join('') || '<p style="font-size:13px;color:var(--gray)">Sin detalle de productos</p>';
   document.getElementById('odSubtotal').textContent = '$' + sub.toLocaleString('es-AR');
@@ -472,37 +480,107 @@ function filterAndShow(cat) {
 }
 
 // ===== CARRITO =====
-function addToCart(id, qty = 1, silent = false) {
+// Suma un producto al carrito. Un pack para armar (armar en js/data.js) necesita sus gustos:
+// sin gustos válidos abre el modal para elegirlos (o, si es silencioso, no lo suma). Devuelve true si lo sumó.
+function addToCart(id, qty = 1, silent = false, gustos = null) {
   const p  = products.find(x => x.id === id);
-  if (!p) return;
-  const ex = cart.find(x => x.id === id);
+  if (!p) return false;
+  if (p.armar) {
+    const v = validarGustos(p, gustos, products);
+    if (!v.ok) { if (!silent) openModal(id); return false; }
+    gustos = v.gustos;
+  } else {
+    gustos = null;
+  }
+  const key = cartKey(p.id, gustos);
+  const ex  = cart.find(x => x.key === key);
   if (ex) ex.qty += qty;
-  else cart.push({ ...p, qty });
+  else cart.push({ ...p, key, qty, ...(gustos ? { gustos } : {}) });
   updateCartUI();
-  if (!silent) showToast('✓ ' + p.name + ' agregado');
+  if (!silent) showToast('✓ Sumaste ' + p.name + ' al carrito');
+  return true;
 }
 
 // Carga al carrito los productos de un pedido anterior, con los precios de hoy
+function addRepeatItems(toAdd, skipped) {
+  const sinGustos = toAdd.filter(item => !addToCart(item.id, item.qty, true, item.gustos || null));
+  if (sinGustos.length === toAdd.length) {
+    if (sinGustos.length) {
+      showToast('Elegí los gustos del pack para sumarlo', 4500);
+      openModal(sinGustos[0].id);
+    } else {
+      showToast('❌ Los productos de este pedido ya no están disponibles', 4500);
+    }
+    return;
+  }
+  openCart();
+  if (sinGustos.length) showToast('El pack no se sumó: tocalo en la tienda y elegí los gustos de nuevo', 6000);
+  else if (skipped.length) showToast('Algunos productos ya no están disponibles y no se agregaron', 5000);
+  else showToast('✓ Agregamos los productos al carrito');
+}
+
 function repeatOrder(i) {
   const o = myOrders[i];
   if (!o) return;
   const { toAdd, skipped } = buildRepeatItems(parseOrderItems(o), products);
   closeOrderDetail();
-  if (!toAdd.length) {
-    showToast('❌ Los productos de este pedido ya no están disponibles', 4500);
-    return;
-  }
-  toAdd.forEach(item => addToCart(item.id, item.qty, true));
-  openCart();
-  if (skipped.length) showToast('Algunos productos ya no están disponibles y no se agregaron', 5000);
-  else showToast('✓ Agregamos los productos al carrito');
+  addRepeatItems(toAdd, skipped);
+}
+
+// ===== CARRITO GUARDADO EN EL NAVEGADOR =====
+function storageGet(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+}
+
+function storageSet(key, value) {
+  try {
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) { /* navegador sin espacio o en modo privado: el carrito sigue andando sin guardarse */ }
+}
+
+function saveCart() {
+  storageSet(CART_STORAGE_KEY, cart.length ? { at: Date.now(), items: serializeCart(cart) } : null);
+}
+
+function loadSavedCart() {
+  const saved = storageGet(CART_STORAGE_KEY);
+  if (!saved || !Array.isArray(saved.items)) return;
+  if (Date.now() - (Number(saved.at) || 0) > CART_MAX_AGE_MS) { storageSet(CART_STORAGE_KEY, null); return; }
+  const { cart: restored, skipped } = restoreCart(saved.items, products);
+  cart = restored;
+  updateCartUI();
+  if (skipped.length) showToast('Algunos productos de tu carrito ya no están disponibles', 4500);
+}
+
+// Último pedido hecho desde este navegador (sirve también para los que compran sin cuenta)
+function lastOrderSaved() {
+  const o = storageGet(LAST_ORDER_KEY);
+  return o && Array.isArray(o.items) && o.items.length ? o : null;
+}
+
+function repeatLastOrder() {
+  const o = lastOrderSaved();
+  if (!o) return;
+  const { cart: lineas, skipped } = restoreCart(o.items, products);
+  const toAdd = lineas.map(l => ({ id: l.id, qty: l.qty, gustos: l.gustos || null }));
+  addRepeatItems(toAdd, skipped);
 }
 
 function updateCartUI() {
   document.getElementById('cartCount').textContent = cart.reduce((a, b) => a + b.qty, 0);
   const el = document.getElementById('cartItems');
   if (!cart.length) {
-    el.innerHTML = '<div class="empty-cart"><div style="font-size:44px;margin-bottom:9px">🛒</div><p>Tu carrito está vacío</p></div>';
+    const ultimo = lastOrderSaved();
+    const resumen = ultimo ? String(ultimo.texto || '') : '';
+    el.innerHTML = `
+      <div class="empty-cart">
+        <div style="font-size:44px;margin-bottom:9px">🛒</div>
+        <p>Tu carrito está vacío</p>
+        ${ultimo ? `
+          <button class="repeat-last-btn" onclick="repeatLastOrder()">↻ Repetir mi último pedido</button>
+          <div class="repeat-last-meta">${escapeHtml(ultimo.fecha || '')}${resumen ? ' · ' + escapeHtml(resumen.length > 90 ? resumen.slice(0, 90) + '…' : resumen) : ''}</div>` : ''}
+      </div>`;
   } else {
     el.innerHTML = cartTotals().items.map(item => {
       const img = item.img ? `<img src="${item.img}" alt="">` : item.emoji;
@@ -511,15 +589,16 @@ function updateCartUI() {
           <div class="cart-item-img">${img}</div>
           <div style="flex:1">
             <div class="cart-item-name">${item.name}</div>
+            ${item.gustos ? `<div class="cart-item-gustos">${escapeHtml(gustosTexto(item.gustos))}</div>` : ''}
             <div class="cart-item-price">${item.promo ? `<s class="price-old">${money(item.precioOriginal)}</s> <span class="price-promo">${money(item.precio)}</span>` : money(item.precio)} c/u</div>
             ${item.promo ? `<div class="promo-tag">🔥 ${escapeHtml(item.promo.texto || item.promo.nombre)}</div>` : ''}
             <div class="cart-qty">
-              <button class="qty-btn" onclick="changeQty(${item.id},-1)">−</button>
+              <button class="qty-btn" onclick="changeQty('${item.key}',-1)" aria-label="Sacar uno">−</button>
               <span class="qty-num">${item.qty}</span>
-              <button class="qty-btn" onclick="changeQty(${item.id},1)">+</button>
+              <button class="qty-btn" onclick="changeQty('${item.key}',1)" aria-label="Sumar uno">+</button>
             </div>
           </div>
-          <button class="remove-btn" onclick="removeFromCart(${item.id})">×</button>
+          <button class="remove-btn" onclick="removeFromCart('${item.key}')" aria-label="Quitar del carrito">×</button>
         </div>`;
     }).join('');
   }
@@ -528,7 +607,24 @@ function updateCartUI() {
   renderTotalsDiscounts(t, 'cart');
   document.getElementById('cartShipDisplay').textContent = selectedZoneKey === '' ? 'Seleccioná zona en checkout' : getShipCostDisplay(t.totalSinEnvio);
   document.getElementById('cartTotal').textContent       = selectedZoneKey === '' ? 'Ver en checkout' : money(getTotal(t));
+  renderFreeShipBar(t);
   updateOrderSummary();
+  saveCart();
+}
+
+// Barra "Te faltan $X para el envío gratis" (no se muestra si eligió retiro, que ya es gratis)
+function renderFreeShipBar(t) {
+  const bar = document.getElementById('freeShipBar');
+  if (!bar) return;
+  const zona = ZONES[selectedZoneKey];
+  if (!cart.length || zona?.pickup) { bar.style.display = 'none'; return; }
+  const info = envioGratisInfo(t.totalSinEnvio, FREE_SHIPPING_MIN);
+  bar.style.display = 'block';
+  bar.classList.toggle('done', info.gratis);
+  document.getElementById('freeShipText').innerHTML = info.gratis
+    ? '🎉 Tenés envío gratis'
+    : `Te faltan <strong>${money(info.falta)}</strong> para el envío gratis`;
+  document.getElementById('freeShipFill').style.width = info.pct + '%';
 }
 
 // Filas de promo y cupón del carrito ('cart') o del resumen del checkout ('summary')
@@ -571,16 +667,16 @@ function getShipCostDisplay(totalSinEnvio) {
 
 function getTotal(t) { return t.totalSinEnvio + getShipCost(t.totalSinEnvio); }
 
-function changeQty(id, d) {
-  const i = cart.find(x => x.id === id);
+function changeQty(key, d) {
+  const i = cart.find(x => x.key === key);
   if (!i) return;
   i.qty += d;
-  if (i.qty <= 0) cart = cart.filter(x => x.id !== id);
+  if (i.qty <= 0) cart = cart.filter(x => x.key !== key);
   updateCartUI();
 }
 
-function removeFromCart(id) {
-  cart = cart.filter(x => x.id !== id);
+function removeFromCart(key) {
+  cart = cart.filter(x => x.key !== key);
   updateCartUI();
 }
 
@@ -680,7 +776,7 @@ function updateOrderSummary() {
     const img = item.img ? `<img src="${item.img}" alt="">` : item.emoji;
     return `
       <div class="oi-row">
-        <div class="oi-name"><div class="oi-emoji">${img}</div><span>${item.name} x${item.qty}${item.promo ? `<br><span class="promo-tag">🔥 ${escapeHtml(item.promo.texto || item.promo.nombre)}</span>` : ''}</span></div>
+        <div class="oi-name"><div class="oi-emoji">${img}</div><span>${item.name} x${item.qty}${item.gustos ? `<br><span class="cart-item-gustos">${escapeHtml(gustosTexto(item.gustos))}</span>` : ''}${item.promo ? `<br><span class="promo-tag">🔥 ${escapeHtml(item.promo.texto || item.promo.nombre)}</span>` : ''}</span></div>
         <span style="text-align:right;white-space:nowrap">${item.promo ? `<s class="price-old">${money(item.precioOriginal * item.qty)}</s><br><span class="price-promo">${money(item.precio * item.qty)}</span>` : money(item.precio * item.qty)}</span>
       </div>`;
   }).join('');
@@ -767,7 +863,7 @@ async function confirmOrder() {
     const disc          = t.cupon.descuento;
     const total         = t.totalSinEnvio + ship;
     const zoneName      = selectedZoneKey ? ZONES[selectedZoneKey]?.name : '—';
-    const itemsList     = cart.map(i => i.name + ' x' + i.qty).join(', ');
+    const itemsList     = cart.map(i => (i.gustos ? `${i.name} (${gustosTexto(i.gustos)})` : i.name) + ' x' + i.qty).join(', ');
     const clienteNombre = (document.getElementById('ckName').value + ' ' + document.getElementById('ckLast').value).trim();
     const esRetiro      = ZONES[selectedZoneKey]?.pickup;
     const addr          = esRetiro ? null : getCheckoutAddress();
@@ -789,7 +885,7 @@ async function confirmOrder() {
       status:    'Recibido',
       coupon:    disc > 0 ? appliedCoupon : null,
       discount:  Math.round(disc),
-      items_detalle: t.items.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.precio, precio_original: i.precioOriginal, promo: i.promo ? (i.promo.texto || i.promo.nombre) : null })),
+      items_detalle: t.items.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.precio, precio_original: i.precioOriginal, promo: i.promo ? (i.promo.texto || i.promo.nombre) : null, ...(i.gustos ? { gustos: i.gustos.map(g => ({ id: g.id, name: g.name, qty: g.qty })) } : {}) })),
       promo_descuento: Math.round(t.descuentoPromos),
       promos:    t.promosAplicadas.join(' · ') || null,
     };
@@ -821,6 +917,7 @@ async function confirmOrder() {
     const msg = encodeURIComponent('Hola! Confirmé mi pedido ' + num + ' por $' + total.toLocaleString('es-AR') + ' (' + zoneName + '). ¡Gracias!');
     document.getElementById('waConfirmBtn').href = 'https://wa.me/' + WA_NUMBER + '?text=' + msg;
 
+    storageSet(LAST_ORDER_KEY, { id: num, fecha, items: serializeCart(cart), texto: itemsList });
     cart = [];
     selectedZoneKey = '';
     appliedCoupon = null;
@@ -853,7 +950,7 @@ function openModal(id) {
     modalImgEl.textContent = p.emoji;
   }
   document.getElementById('modalTitle').textContent = p.name;
-  document.getElementById('modalDesc').textContent  = p.desc || '';
+  document.getElementById('modalDesc').textContent  = p.desc || (p.armar ? `Elegí ${p.armar.cantidad} pizzas entre nuestros gustos. Podés repetir el gusto que quieras.` : '');
   const promo = productPromoInfo(p);
   document.getElementById('modalPrice').innerHTML   = promo.price;
   document.getElementById('modalQty').textContent   = 1;
@@ -861,8 +958,65 @@ function openModal(id) {
   if      (p.badge === 'promo')   badge = '<span class="badge badge-promo" style="margin-bottom:8px;display:inline-block">🔥 Oferta especial</span>';
   else if (p.badge === 'sintacc') badge = '<span class="badge badge-sintacc" style="margin-bottom:8px;display:inline-block">Sin TACC</span>';
   document.getElementById('modalBadge').innerHTML   = promo.badge + badge;
-  document.getElementById('modalAddBtn').onclick    = () => { addToCart(p.id, modalQtyVal); closeModal(); };
+  const addBtn  = document.getElementById('modalAddBtn');
+  const builder = document.getElementById('packBuilder');
+  const qtyRow  = document.getElementById('modalQtyRow');
+  if (p.armar) {
+    packProduct = p;
+    packGustos  = {};
+    builder.style.display = 'block';
+    qtyRow.style.display  = 'none';
+    addBtn.onclick = () => {
+      const gustos = Object.entries(packGustos).map(([id, qty]) => ({ id: Number(id), qty }));
+      if (addToCart(p.id, 1, false, gustos)) closeModal();
+    };
+    renderPackBuilder();
+  } else {
+    packProduct = null;
+    builder.style.display = 'none';
+    qtyRow.style.display  = '';
+    addBtn.disabled    = false;
+    addBtn.textContent = 'Agregar al carrito';
+    addBtn.onclick = () => { addToCart(p.id, modalQtyVal); closeModal(); };
+  }
   document.getElementById('productModal').classList.add('open');
+}
+
+// Lista de gustos del pack con − y +, el contador "7 de 10" y el botón que se habilita al completar
+function renderPackBuilder() {
+  const p = packProduct;
+  if (!p) return;
+  const n     = p.armar.cantidad;
+  const total = Object.values(packGustos).reduce((a, b) => a + b, 0);
+  const count = document.getElementById('packCount');
+  count.textContent = `${total} de ${n}`;
+  count.classList.toggle('done', total === n);
+  document.getElementById('packList').innerHTML = gustosDisponibles(p, products).map(g => {
+    const q      = packGustos[g.id] || 0;
+    const nombre = escapeHtml(nombreGusto(g.name));
+    return `
+      <div class="pack-row${q ? ' on' : ''}">
+        <span class="pack-name">${nombre}</span>
+        <div class="cart-qty">
+          <button class="qty-btn" onclick="changePackGusto(${g.id},-1)" ${q ? '' : 'disabled'} aria-label="Sacar una de ${nombre}">−</button>
+          <span class="qty-num">${q}</span>
+          <button class="qty-btn" onclick="changePackGusto(${g.id},1)" ${total >= n ? 'disabled' : ''} aria-label="Sumar una de ${nombre}">+</button>
+        </div>
+      </div>`;
+  }).join('');
+  const btn = document.getElementById('modalAddBtn');
+  btn.disabled    = total !== n;
+  btn.textContent = total === n ? 'Agregar pack al carrito' : `Elegí ${n - total} ${n - total === 1 ? 'pizza' : 'pizzas'} más`;
+}
+
+function changePackGusto(id, d) {
+  if (!packProduct) return;
+  const total = Object.values(packGustos).reduce((a, b) => a + b, 0);
+  if (d > 0 && total >= packProduct.armar.cantidad) return;
+  const q = Math.max(0, (packGustos[id] || 0) + d);
+  if (q) packGustos[id] = q;
+  else delete packGustos[id];
+  renderPackBuilder();
 }
 
 function closeModal()      { document.getElementById('productModal').classList.remove('open'); }
