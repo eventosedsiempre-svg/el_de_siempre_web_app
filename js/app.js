@@ -441,7 +441,7 @@ function renderOrdersInTable(orders) {
     if (!tbody) return;
     tbody.innerHTML = orders && orders.length
       ? orders.map(o => `
-        <tr>
+        <tr${esCancelado(o.status) ? ' class="order-row-cancelled"' : ''}>
           <td>${o.id}</td>
           <td>${o.date}</td>
           <td>
@@ -476,7 +476,10 @@ function openOrderDetail(o, forCustomer = false) {
     document.getElementById('odMeta').innerHTML = `${escapeHtml(o.date)} · <span class="order-status ${statusClass(o.status)}">${statusLabel(o.status)}</span>`;
   } else {
     const registradoBadge = o.user_id ? ' <span style="background:#dcfce7;color:#16a34a;border-radius:4px;padding:1px 5px;font-size:10px;font-weight:600">✓ Registrado</span>' : ' <span style="background:#f1f5f9;color:#64748b;border-radius:4px;padding:1px 5px;font-size:10px;font-weight:600">Invitado</span>';
-    document.getElementById('odMeta').innerHTML  = `${o.date} · ${o.user_name || '—'}${registradoBadge} · ${statusLabel(o.status)}` + (o.email || o.phone ? `<br><span style="font-size:11px">${o.email || ''}${o.phone ? ' · ' + o.phone : ''}</span>` : '');
+    const cancelo = o.status === CANCELADO_CLIENTE && o.cancelado_en
+      ? `<br><span style="font-size:11px;color:#c2410c">El cliente lo canceló el ${new Date(o.cancelado_en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${o.motivo_cancelacion ? ': ' + escapeHtml(o.motivo_cancelacion) : ''}</span>`
+      : '';
+    document.getElementById('odMeta').innerHTML  = `${o.date} · ${o.user_name || '—'}${registradoBadge} · ${statusLabel(o.status)}` + (o.email || o.phone ? `<br><span style="font-size:11px">${o.email || ''}${o.phone ? ' · ' + o.phone : ''}</span>` : '') + cancelo;
   }
   document.getElementById('odItems').innerHTML   = items.map(item => `
     <div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px">
@@ -647,7 +650,8 @@ function updateCartUI() {
         <button class="repeat-last-btn empty-cta" onclick="closeCart();showPage('shop')">Ver productos →</button>
         ${ultimo ? `
           <button class="repeat-last-btn" onclick="repeatLastOrder()">↻ Repetir mi último pedido</button>
-          <div class="repeat-last-meta">${escapeHtml(ultimo.fecha || '')}${resumen ? ' · ' + escapeHtml(resumen.length > 90 ? resumen.slice(0, 90) + '…' : resumen) : ''}</div>` : ''}
+          <div class="repeat-last-meta">${escapeHtml(ultimo.fecha || '')}${resumen ? ' · ' + escapeHtml(resumen.length > 90 ? resumen.slice(0, 90) + '…' : resumen) : ''}</div>
+          ${ultimo.pedido ? `<button class="confirm-cancel-link" onclick="abrirUltimoPedido()">Ver estado o cancelar ese pedido</button>` : ''}` : ''}
       </div>`;
   } else {
     el.innerHTML = cartTotals().items.map(item => {
@@ -981,6 +985,7 @@ async function confirmOrder() {
     const addr          = esRetiro ? null : getCheckoutAddress();
     const direccion     = esRetiro ? 'Retiro en local' : formatAddress(addr);
     const fecha         = new Date().toLocaleDateString('es-AR');
+    let   clave         = nuevaClavePedido();
 
     const order = {
       id:        num,
@@ -1000,11 +1005,19 @@ async function confirmOrder() {
       items_detalle: t.items.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.precio, precio_original: i.precioOriginal, promo: i.promo ? (i.promo.texto || i.promo.nombre) : null, ...(i.gustos ? { gustos: i.gustos.map(g => ({ id: g.id, name: g.name, qty: g.qty })) } : {}) })),
       promo_descuento: Math.round(t.descuentoPromos),
       promos:    t.promosAplicadas.join(' · ') || null,
+      clave_cliente: clave,
     };
 
     let insertError = await insertOrder(order);
+    // Si todavía no se corrió supabase/cancelaciones.sql, se guarda sin la clave (ese pedido se cancela por WhatsApp)
+    const { clave_cliente, ...sinClave } = order;
+    if (insertError) {
+      console.warn('Insert con clave falló, reintento sin clave:', insertError);
+      insertError = await insertOrder(sinClave);
+      clave = null;
+    }
     // Si todavía no se corrió supabase/promociones.sql, se guarda sin las columnas de promo (el total ya trae el descuento)
-    const { promo_descuento, promos, ...sinPromo } = order;
+    const { promo_descuento, promos, ...sinPromo } = sinClave;
     if (insertError) {
       console.warn('Insert con promos falló, reintento sin columnas de promo:', insertError);
       insertError = await insertOrder(sinPromo);
@@ -1042,7 +1055,9 @@ async function confirmOrder() {
     waBtn.textContent = transferencia ? '💬 Mandar comprobante por WhatsApp' : '💬 Seguir por WhatsApp';
     waBtn.onclick = MODO_PRUEBA ? (e => { e.preventDefault(); showToast('En la web real esto abre WhatsApp con el pedido cargado', 4000); }) : null;
 
-    storageSet(LAST_ORDER_KEY, { id: num, fecha, items: serializeCart(cart), texto: itemsList });
+    // Copia del pedido en este navegador: sirve para repetirlo y para ver su estado o cancelarlo sin cuenta
+    const { email: _e, phone: _p, clave_cliente: _c, ...copia } = order;
+    storageSet(LAST_ORDER_KEY, { id: num, fecha, items: serializeCart(cart), texto: itemsList, clave, pedido: copia });
     cart = [];
     selectedZoneKey = '';
     appliedCoupon = null;
@@ -1470,6 +1485,103 @@ function openMyOrder(i) {
   const actions = document.getElementById('odActions');
   actions.innerHTML = `<button class="btn-full" onclick="repeatOrder(${i})">↻ Repetir pedido</button>`;
   actions.style.display = 'block';
+  const o = myOrders[i];
+  if (puedeCancelar(o.status)) mostrarCancelar(o, o.clave_cliente || null);
+}
+
+// ===== CANCELAR UN PEDIDO (el cliente, hasta que se entrega) =====
+// La base decide si se puede (supabase/cancelaciones.sql): con cuenta, por ser su pedido; sin cuenta, con la clave
+// que guardó este navegador al confirmar. Si el SQL no está corrido o algo falla, se ofrece cancelar por WhatsApp.
+function nuevaClavePedido() {
+  try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* navegador viejo */ }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+let pedidoACancelar = null;   // { pedido, clave }
+
+async function consultarEstadoPedido(id, clave) {
+  if (MODO_PRUEBA) return null;
+  const { data, error } = await sb.rpc('estado_pedido', { p_id: id, p_clave: clave });
+  if (error || !data) return null;
+  return data;
+}
+
+async function abrirUltimoPedido() {
+  const u = storageGet(LAST_ORDER_KEY);
+  if (!u || !u.pedido) return;
+  closeCart();
+  const pedido = { ...u.pedido };
+  const estado = await consultarEstadoPedido(u.id, u.clave || null);
+  if (estado && estado.estado) pedido.status = estado.estado;
+  openOrderDetail(pedido, true);
+  const actions = document.getElementById('odActions');
+  actions.innerHTML = '';
+  actions.style.display = 'block';
+  if (puedeCancelar(pedido.status)) mostrarCancelar(pedido, u.clave || null);
+  else actions.style.display = 'none';
+}
+
+function mostrarCancelar(pedido, clave) {
+  pedidoACancelar = { pedido, clave };
+  const actions = document.getElementById('odActions');
+  actions.querySelector('#odCancel')?.remove();
+  const box = document.createElement('div');
+  box.id = 'odCancel';
+  box.innerHTML = `<button class="order-cancel-btn" onclick="pedirConfirmacionCancelar()">Cancelar pedido</button>`;
+  actions.appendChild(box);
+  actions.style.display = 'block';
+}
+
+function pedirConfirmacionCancelar() {
+  const box = document.getElementById('odCancel');
+  if (!box || !pedidoACancelar) return;
+  box.innerHTML = `
+    <div class="order-cancel-confirm">
+      ¿Cancelamos el pedido <b>${escapeHtml(pedidoACancelar.pedido.id)}</b>? No lo vamos a preparar.
+      <button class="order-cancel-btn" id="odCancelYes" onclick="cancelarPedidoCliente()">Sí, cancelar el pedido</button>
+      <button class="btn-nav" style="width:100%;margin-top:8px" onclick="mostrarCancelar(pedidoACancelar.pedido, pedidoACancelar.clave)">No, dejarlo como está</button>
+    </div>`;
+}
+
+async function cancelarPedidoCliente() {
+  if (!pedidoACancelar) return;
+  const { pedido, clave } = pedidoACancelar;
+  const btn = document.getElementById('odCancelYes');
+  if (btn) { btn.disabled = true; btn.textContent = 'Cancelando...'; }
+  let res;
+  if (MODO_PRUEBA) {
+    res = { ok: true, estado: CANCELADO_CLIENTE };
+  } else {
+    const { data, error } = await sb.rpc('cancelar_pedido', { p_id: pedido.id, p_clave: clave, p_motivo: null });
+    if (error) console.warn('cancelar_pedido falló:', error.message);
+    res = error ? null : data;
+  }
+  const box = document.getElementById('odCancel');
+  if (res && res.ok) {
+    pedido.status = CANCELADO_CLIENTE;
+    const enLista = myOrders.find(o => o.id === pedido.id);
+    if (enLista) enLista.status = CANCELADO_CLIENTE;
+    const u = storageGet(LAST_ORDER_KEY);
+    if (u && u.id === pedido.id && u.pedido) { u.pedido.status = CANCELADO_CLIENTE; storageSet(LAST_ORDER_KEY, u); }
+    document.getElementById('odMeta').innerHTML = `${escapeHtml(pedido.date || '')} · <span class="order-status ${statusClass(CANCELADO_CLIENTE)}">${CANCELADO_CLIENTE}</span>`;
+    if (box) box.innerHTML = `<div class="order-cancel-note">Listo, cancelaste el pedido ${escapeHtml(pedido.id)}. No lo vamos a preparar.</div>`;
+    if (document.getElementById('myOrdersList')?.offsetParent) renderMyOrders();
+    showToast('✓ Pedido cancelado');
+    return;
+  }
+  if (res && res.estado && !puedeCancelar(res.estado)) {
+    // Mientras lo miraba, el negocio lo pasó a Entregado (o lo canceló)
+    pedido.status = res.estado;
+    document.getElementById('odMeta').innerHTML = `${escapeHtml(pedido.date || '')} · <span class="order-status ${statusClass(res.estado)}">${statusLabel(res.estado)}</span>`;
+    if (box) box.innerHTML = `<div class="order-cancel-note">Este pedido ya está ${escapeHtml(statusLabel(res.estado).toLowerCase())}, así que no se puede cancelar desde acá.</div>`;
+    return;
+  }
+  // Sin clave, sin el SQL corrido o sin conexión: que lo pida por WhatsApp
+  const msg = encodeURIComponent(`Hola! Quiero cancelar mi pedido ${pedido.id}.`);
+  if (box) box.innerHTML = `<div class="order-cancel-note">No pudimos cancelarlo desde acá. Escribinos y lo cancelamos nosotros:</div>
+    <a class="wa-confirm-btn" style="display:block;text-align:center;margin-top:8px" href="https://wa.me/${WA_NUMBER}?text=${msg}" target="_blank" rel="noopener">💬 Cancelar por WhatsApp</a>`;
 }
 
 // ===== DIRECCIONES =====

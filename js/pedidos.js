@@ -3,7 +3,22 @@
 // ============================================================
 
 // Estados en el orden en que avanza un pedido
-const ORDER_STATUSES = ['Recibido', 'En preparación', 'En camino', 'Entregado', 'Cancelado'];
+const ORDER_STATUSES = ['Recibido', 'En preparación', 'En camino', 'Entregado', 'Cancelado', 'Cancelado por el cliente'];
+
+// Lo pone la web cuando el cliente cancela solo (supabase/cancelaciones.sql). "Cancelado" queda para cuando cancela el negocio.
+const CANCELADO_CLIENTE = 'Cancelado por el cliente';
+
+// Hasta qué estado el cliente puede cancelar (todos los anteriores a "Entregado").
+// Tiene que coincidir con estados_cancelables() en supabase/cancelaciones.sql, que es la que manda.
+const ESTADOS_CANCELABLES = ['Pendiente', 'Recibido', 'En preparación', 'En camino'];
+
+function puedeCancelar(status) {
+  return ESTADOS_CANCELABLES.includes(status || 'Pendiente');
+}
+
+function esCancelado(status) {
+  return status === 'Cancelado' || status === CANCELADO_CLIENTE;
+}
 
 // Los pedidos viejos guardaron "Pendiente": se muestran como "Recibido" sin tocar el dato
 function statusLabel(status) {
@@ -15,6 +30,7 @@ function statusClass(status) {
   const s = statusLabel(status);
   if (s === 'Entregado') return 'status-delivered';
   if (s === 'En camino' || s === 'En preparación') return 'status-processing';
+  if (s === CANCELADO_CLIENTE) return 'status-cancelled-client';
   if (s === 'Cancelado') return 'status-cancelled';
   return 'status-pending';
 }
@@ -85,5 +101,5 @@ function escapeHtml(str) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { ORDER_STATUSES, statusLabel, statusClass, parseOrderItems, buildRepeatItems, splitStreetNumber, formatAddress, sameAddress, escapeHtml };
+  module.exports = { ORDER_STATUSES, CANCELADO_CLIENTE, ESTADOS_CANCELABLES, puedeCancelar, esCancelado, statusLabel, statusClass, parseOrderItems, buildRepeatItems, splitStreetNumber, formatAddress, sameAddress, escapeHtml };
 }

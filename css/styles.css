@@ -359,6 +359,16 @@ footer { background: var(--black); color: var(--white); padding: 52px 5vw 26px; 
 .status-processing { background: #fef9c3; color: #a16207; }
 .status-pending { background: #fee2e2; color: #dc2626; }
 .status-cancelled { background: #f1f5f9; color: #64748b; }
+.status-cancelled-client { background: #ffedd5; color: #c2410c; font-weight: 600; }
+/* Panel: los pedidos cancelados quedan a la vista pero apagados, para no prepararlos */
+tr.order-row-cancelled td { opacity: .55; }
+tr.order-row-cancelled td:nth-child(6) { opacity: 1; }
+.order-cancel-btn { width: 100%; margin-top: 8px; background: none; border: 1px solid #dc2626; color: #dc2626; border-radius: var(--rs); padding: 10px 16px; font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+.order-cancel-btn:disabled { opacity: .6; cursor: default; }
+.order-cancel-confirm { margin-top: 10px; padding: 12px; border-radius: var(--rs); background: #fef2f2; font-size: 13px; line-height: 1.45; }
+.order-cancel-confirm .order-cancel-btn { background: #dc2626; color: #fff; }
+.order-cancel-note { font-size: 12px; color: var(--gray); margin-top: 8px; line-height: 1.45; }
+.confirm-cancel-link { background: none; border: none; color: var(--gray); text-decoration: underline; font-size: 12px; cursor: pointer; margin-top: 14px; font-family: 'DM Sans', sans-serif; }
 .form-row-street { grid-template-columns: 2fr 1fr; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin: 4px 0 8px; }
 .check-row input { width: 17px; height: 17px; accent-color: var(--black); flex-shrink: 0; }
