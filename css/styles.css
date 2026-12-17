@@ -533,8 +533,9 @@ body.modo-prueba .order-summary { top: 108px; }
 @media (max-width: 600px) {
   nav { height: 100px; }
   .nav-inner { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; }
-  .nav-links { display: flex; grid-column: 1 / -1; gap: 20px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin: 0 -5vw; padding: 2px 5vw 0; }
+  .nav-links { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 20px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin: 0 -5vw; padding: 2px 5vw 0; }
   .nav-links::-webkit-scrollbar { display: none; }
+  .nav-actions { grid-row: 1; grid-column: 2; }
   .nav-links a { font-size: 14px; opacity: 0.8; }
   .promo-bar { margin-top: 100px; }
   .shop-cats { top: 100px; }
