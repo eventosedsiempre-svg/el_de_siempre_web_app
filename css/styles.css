@@ -525,3 +525,5 @@ body.modo-prueba nav { top: 28px; }
 body.modo-prueba .promo-bar { margin-top: 92px; }
 body.modo-prueba .nav-actions .btn-nav { display: none; }
 body.modo-prueba .shop-cats { top: 92px; }
+body.modo-prueba .cart-sidebar { top: 28px; height: auto; }
+body.modo-prueba .modal-overlay { padding-top: 48px; }

@@ -1044,8 +1044,8 @@ async function confirmOrder() {
     selectedZoneKey = '';
     appliedCoupon = null;
     appliedCouponPromo = null;
-    updateCartUI();
     showPage('confirm');
+    updateCartUI();
     if (isAdmin) updateAdminStats();
 
   } catch (e) {
