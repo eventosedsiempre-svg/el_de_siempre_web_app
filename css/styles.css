@@ -528,3 +528,16 @@ body.modo-prueba .shop-cats { top: 92px; }
 body.modo-prueba .cart-sidebar { top: 28px; height: auto; }
 body.modo-prueba .modal-overlay { padding-top: 48px; }
 body.modo-prueba .order-summary { top: 108px; }
+
+/* ===== MENÚ EN CELULAR ===== */
+@media (max-width: 600px) {
+  nav { height: 100px; }
+  .nav-inner { flex-wrap: wrap; row-gap: 8px; }
+  .nav-links { display: flex; order: 3; width: 100%; gap: 20px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin: 0 -5vw; padding: 2px 5vw 0; width: calc(100% + 10vw); }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a { font-size: 14px; opacity: 0.8; }
+  .promo-bar { margin-top: 100px; }
+  .shop-cats { top: 100px; }
+  body.modo-prueba .promo-bar { margin-top: 128px; }
+  body.modo-prueba .shop-cats { top: 128px; }
+}
