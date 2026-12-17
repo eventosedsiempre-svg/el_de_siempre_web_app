@@ -311,7 +311,7 @@ footer { background: var(--black); color: var(--white); padding: 52px 5vw 26px; 
 .pay-opts { display: flex; flex-direction: column; gap: 7px; }
 .pay-opt { border: 1.5px solid var(--border); border-radius: var(--rs); padding: 10px 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 13px; transition: all 0.2s; }
 .pay-opt.selected { border-color: var(--black); }
-.order-summary { background: var(--cream); border-radius: var(--r); padding: 20px; position: sticky; top: 80px; }
+.order-summary { background: var(--cream); border-radius: var(--r); padding: 20px; position: sticky; top: 80px; align-self: start; }
 .order-summary h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
 .oi-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 7px; align-items: center; }
 .oi-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -527,3 +527,4 @@ body.modo-prueba .nav-actions .btn-nav { display: none; }
 body.modo-prueba .shop-cats { top: 92px; }
 body.modo-prueba .cart-sidebar { top: 28px; height: auto; }
 body.modo-prueba .modal-overlay { padding-top: 48px; }
+body.modo-prueba .order-summary { top: 108px; }
