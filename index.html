@@ -515,7 +515,7 @@
           <h3>📝 Revisá tu pedido</h3>
           <div class="ck-review-row"><div><div class="ck-review-label">Tus datos</div><div id="revDatos"></div></div><button class="ck-change" onclick="ckBack(2)">Cambiar</button></div>
           <div class="ck-review-row"><div><div class="ck-review-label">Entrega</div><div id="revEntrega"></div></div><button class="ck-change" onclick="ckBack(3)">Cambiar</button></div>
-          <div class="ck-review-row"><div><div class="ck-review-label">Llega</div><div id="revDia"></div></div></div>
+          <div class="ck-review-row"><div><div class="ck-review-label" id="revDiaLabel">Llega</div><div id="revDia"></div></div></div>
           <div class="ck-review-row"><div><div class="ck-review-label">Productos</div><div id="revItems"></div></div><button class="ck-change" onclick="openCart()">Cambiar</button></div>
         </div>
         <div class="section-card">
@@ -558,13 +558,13 @@
     <div class="order-num" id="orderNum">#EDS-00001</div>
     <div class="confirm-box">
       <div class="confirm-line"><span>Total</span><strong id="confirmTotal">—</strong></div>
-      <div class="confirm-line"><span>Llega</span><strong id="confirmDia">—</strong></div>
+      <div class="confirm-line"><span id="confirmDiaLabel">Llega</span><strong id="confirmDia">—</strong></div>
       <div class="confirm-line"><span>Entrega</span><strong id="confirmZona">—</strong></div>
       <div class="confirm-pay" id="confirmTransfer">
         <div>Transferí al alias <strong>eds.eventos</strong> hoy o el día del envío.</div>
         <button class="copy-btn" onclick="copyAlias(this)">Copiar alias</button>
       </div>
-      <div class="confirm-pay" id="confirmCash" style="display:none">Pagás en efectivo cuando te entregamos.</div>
+      <div class="confirm-pay" id="confirmCash" style="display:none"><span id="confirmCashText">Pagás en efectivo cuando te entregamos.</span></div>
     </div>
     <a class="wa-confirm-btn" id="waConfirmBtn" href="https://wa.me/5491133111207" target="_blank" rel="noopener">💬 Seguir por WhatsApp</a>
     <br><br>

@@ -922,6 +922,7 @@ function renderCheckoutReview() {
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   set('revDatos', escapeHtml(`${d.nombre} ${d.apellido}`.trim()) + '<br>' + escapeHtml(d.email) + ' · ' + escapeHtml(d.telefono));
   set('revEntrega', zone?.pickup ? 'Retirás en Rincón de Milberg (Tigre)' : escapeHtml(formatAddress(getCheckoutAddress())) + '<br>Zona ' + escapeHtml(zone?.name || '') + ' · envío ' + escapeHtml(getShipCostDisplay(cartTotals().totalSinEnvio)));
+  set('revDiaLabel', zone?.pickup ? 'Retirás desde' : 'Llega');
   set('revDia', fechaEntregaTexto(proximoViernes(new Date())).replace(/^v/, 'V'));
   set('revItems', cartTotals().items.map(i => escapeHtml(`${i.name} x${i.qty}`)).join('<br>'));
 }
@@ -1029,6 +1030,8 @@ async function confirmOrder() {
     const diaEntrega    = fechaEntregaTexto(proximoViernes(new Date()));
     document.getElementById('confirmTotal').textContent = money(total);
     document.getElementById('confirmDia').textContent   = diaEntrega.replace(/^v/, 'V');
+    document.getElementById('confirmDiaLabel').textContent = esRetiro ? 'Retirás desde' : 'Llega';
+    document.getElementById('confirmCashText').textContent = esRetiro ? 'Pagás en efectivo cuando retirás.' : 'Pagás en efectivo cuando te entregamos.';
     document.getElementById('confirmZona').textContent  = esRetiro ? 'Retiro en Rincón de Milberg' : zoneName;
     document.getElementById('confirmTransfer').style.display = transferencia ? 'flex' : 'none';
     document.getElementById('confirmCash').style.display     = transferencia ? 'none' : 'block';
