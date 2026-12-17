@@ -673,8 +673,8 @@ function updateCartUI() {
   const t = cartTotals();
   document.getElementById('cartSubtotal').textContent    = money(t.subtotalOriginal);
   renderTotalsDiscounts(t, 'cart');
-  document.getElementById('cartShipDisplay').textContent = selectedZoneKey === '' ? 'Seleccioná zona en checkout' : getShipCostDisplay(t.totalSinEnvio);
-  document.getElementById('cartTotal').textContent       = selectedZoneKey === '' ? 'Ver en checkout' : money(getTotal(t));
+  document.getElementById('cartShipDisplay').textContent = !cart.length ? '—' : selectedZoneKey === '' ? 'Seleccioná zona en checkout' : getShipCostDisplay(t.totalSinEnvio);
+  document.getElementById('cartTotal').textContent       = !cart.length ? '$0' : selectedZoneKey === '' ? 'Ver en checkout' : money(getTotal(t));
   renderFreeShipBar(t);
   updateOrderSummary();
   refreshCardSteppers();
@@ -866,11 +866,11 @@ function onZoneChange() {
   const isFree = cartTotals().totalSinEnvio >= FREE_SHIPPING_MIN;
   document.getElementById('zoneInfoName').textContent = zone.name;
   if (zone.pickup) {
-    document.getElementById('zoneInfoDesc').textContent = 'Retirás en Rincón de Milberg. Te confirmamos el horario por WhatsApp.';
+    document.getElementById('zoneInfoDesc').textContent = `Retirás en Rincón de Milberg desde el ${fechaEntregaTexto(proximoViernes(new Date()))}. Te confirmamos el horario por WhatsApp.`;
     document.getElementById('zoneInfoCost').innerHTML   = 'Gratis <span class="free-badge">GRATIS</span>';
     addressCard.style.display = 'none';
   } else {
-    document.getElementById('zoneInfoDesc').textContent = 'Enviamos a tu domicilio. Coordinamos horario de entrega.';
+    document.getElementById('zoneInfoDesc').textContent = `Te lo llevamos el ${fechaEntregaTexto(proximoViernes(new Date()))}. Coordinamos el horario por WhatsApp.`;
     document.getElementById('zoneInfoCost').innerHTML   = isFree
       ? `<span style="text-decoration:line-through;color:var(--gray);font-size:14px">$${zone.cost.toLocaleString('es-AR')}</span> <span class="free-badge">GRATIS 🎉</span>`
       : '$' + zone.cost.toLocaleString('es-AR');
@@ -921,7 +921,7 @@ function renderCheckoutReview() {
   const zone = ZONES[selectedZoneKey];
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   set('revDatos', escapeHtml(`${d.nombre} ${d.apellido}`.trim()) + '<br>' + escapeHtml(d.email) + ' · ' + escapeHtml(d.telefono));
-  set('revEntrega', zone?.pickup ? 'Retirás en Rincón de Milberg (Tigre)' : escapeHtml(formatAddress(getCheckoutAddress())) + '<br>' + escapeHtml(zone?.name || ''));
+  set('revEntrega', zone?.pickup ? 'Retirás en Rincón de Milberg (Tigre)' : escapeHtml(formatAddress(getCheckoutAddress())) + '<br>Zona ' + escapeHtml(zone?.name || '') + ' · envío ' + escapeHtml(getShipCostDisplay(cartTotals().totalSinEnvio)));
   set('revDia', fechaEntregaTexto(proximoViernes(new Date())).replace(/^v/, 'V'));
   set('revItems', cartTotals().items.map(i => escapeHtml(`${i.name} x${i.qty}`)).join('<br>'));
 }
