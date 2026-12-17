@@ -1,7 +1,8 @@
 # Cancelación de pedidos por el cliente
 
-El cliente puede cancelar su pedido desde la web mientras no esté **Entregado**
-(Recibido, En preparación o En camino). En el panel queda con el estado
+El cliente puede cancelar su pedido desde la web solo si está **Recibido** o **En preparación**.
+Cuando pasa a En camino o Entregado el botón desaparece. Solo aplica a pedidos nuevos (hechos después
+de publicar esto): los viejos que quedaron en Recibido aunque ya se entregaron no muestran el botón. En el panel queda con el estado
 **Cancelado por el cliente** (naranja), la fila se ve apagada y en el detalle dice cuándo lo canceló.
 "Cancelado" sigue siendo el estado para cuando cancela el negocio.
 

@@ -28,12 +28,12 @@ begin
   end loop;
 end $$;
 
--- Estados en los que el cliente todavía puede cancelar (todos los anteriores a "Entregado").
--- Para cortar antes (por ejemplo, solo hasta "Recibido"), sacar estados de esta lista y volver a correr el archivo.
+-- Estados en los que el cliente puede cancelar: recién hecho o en preparación ("En camino" y "Entregado" no).
+-- Para cambiarlo, tocar esta lista y volver a correr el archivo.
 create or replace function public.estados_cancelables()
 returns text[]
 language sql immutable
-as $$ select array['Pendiente', 'Recibido', 'En preparación', 'En camino'] $$;
+as $$ select array['Recibido', 'En preparación'] $$;
 
 -- ¿El que pide es el dueño del pedido? Con sesión: su cuenta. Sin sesión: la clave del pedido.
 create or replace function public.es_duenio_pedido(o public.orders, p_clave text)
@@ -51,7 +51,7 @@ language sql stable security definer set search_path = public
 as $$
   select jsonb_build_object(
     'estado',      o.status,
-    'cancelable',  coalesce(o.status, 'Pendiente') = any (public.estados_cancelables())
+    'cancelable',  o.clave_cliente is not null and o.status = any (public.estados_cancelables())
   )
   from public.orders o
   where o.id::text = p_id and public.es_duenio_pedido(o, p_clave)
@@ -73,7 +73,8 @@ begin
   if o.status = 'Cancelado por el cliente' then
     return jsonb_build_object('ok', true, 'estado', o.status);
   end if;
-  if not (coalesce(o.status, 'Pendiente') = any (public.estados_cancelables())) then
+  -- Solo pedidos nuevos (con clave) y en un estado cancelable: los viejos que quedaron en "Recibido" no.
+  if o.clave_cliente is null or not (o.status = any (public.estados_cancelables())) then
     return jsonb_build_object('ok', false, 'estado', o.status);
   end if;
   update public.orders

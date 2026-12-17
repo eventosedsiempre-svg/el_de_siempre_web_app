@@ -1475,7 +1475,7 @@ function renderMyOrders() {
           <div style="font-weight:600;font-size:13px;margin-top:3px">$${Number(o.total).toLocaleString('es-AR')}</div>
           <div class="order-row-more">Ver detalle ›</div>
           <button class="order-repeat-btn" onclick="event.stopPropagation();repeatOrder(${i})">↻ Repetir pedido</button>
-          ${puedeCancelar(o.status) ? `<button class="order-cancel-link" onclick="event.stopPropagation();cancelarDesdeLista(${i})">Cancelar pedido</button>` : ''}
+          ${pedidoCancelable(o) ? `<button class="order-cancel-link" onclick="event.stopPropagation();cancelarDesdeLista(${i})">Cancelar pedido</button>` : ''}
         </div>
       </div>`).join('')
     : '<p style="color:var(--gray);font-size:14px">Todavía no tenés pedidos.</p>';
@@ -1488,7 +1488,7 @@ function openMyOrder(i) {
   actions.innerHTML = `<button class="btn-full" onclick="repeatOrder(${i})">↻ Repetir pedido</button>`;
   actions.style.display = 'block';
   const o = myOrders[i];
-  if (puedeCancelar(o.status)) mostrarCancelar(o, o.clave_cliente || null);
+  if (pedidoCancelable(o)) mostrarCancelar(o, o.clave_cliente);
 }
 
 // ===== CANCELAR UN PEDIDO (el cliente, hasta que se entrega) =====
@@ -1521,7 +1521,7 @@ async function abrirUltimoPedido() {
   const actions = document.getElementById('odActions');
   actions.innerHTML = '';
   actions.style.display = 'block';
-  if (puedeCancelar(pedido.status)) mostrarCancelar(pedido, u.clave || null);
+  if (u.clave && puedeCancelar(pedido.status)) mostrarCancelar(pedido, u.clave);
   else actions.style.display = 'none';
 }
 
@@ -1538,7 +1538,7 @@ function mostrarCancelar(pedido, clave) {
 
 function cancelarDesdeLista(i) {
   openMyOrder(i);
-  if (puedeCancelar(myOrders[i]?.status)) pedirConfirmacionCancelar();
+  if (pedidoCancelable(myOrders[i])) pedirConfirmacionCancelar();
 }
 
 function pedirConfirmacionCancelar() {
@@ -1583,10 +1583,12 @@ function botonAvisoWhatsapp(pedido, motivo) {
 
 // ----- Vista de prueba: entrar como un cliente de ejemplo para ver "Mis pedidos" -----
 const pedidosDeEjemplo = [
-  { id: '#EDS-10421', date: '17/12/2026', status: 'Recibido', zone: 'Nordelta', direccion: 'Av. de los Lagos 7000 - Nordelta', total: 63500, ship: 3500, discount: 0,
+  { id: '#EDS-10421', clave_cliente: 'ejemplo', date: '17/12/2026', status: 'Recibido', zone: 'Nordelta', direccion: 'Av. de los Lagos 7000 - Nordelta', total: 63500, ship: 3500, discount: 0,
     items: 'Pizza Muzzarella x3, Pizza Provolone x2', items_detalle: [{ id: 4, name: 'Pizza Muzzarella', qty: 3, price: 11000 }, { id: 8, name: 'Pizza Provolone', qty: 2, price: 12500 }] },
-  { id: '#EDS-10388', date: '16/12/2026', status: 'En preparación', zone: 'Retiro en local', direccion: 'Retiro en local', total: 49500, ship: 0, discount: 0,
+  { id: '#EDS-10388', clave_cliente: 'ejemplo', date: '16/12/2026', status: 'En preparación', zone: 'Retiro en local', direccion: 'Retiro en local', total: 49500, ship: 0, discount: 0,
     items: 'Muzzarella x5 x1', items_detalle: [{ id: 1, name: 'Muzzarella x5', qty: 1, price: 49500 }] },
+  { id: '#EDS-10395', clave_cliente: 'ejemplo', date: '16/12/2026', status: 'En camino', zone: 'Tigre', direccion: 'Liniers 1200 - Tigre', total: 26500, ship: 3500, discount: 0,
+    items: 'Pizza Jamón y morrón x1, Pizza Muzzarella x1', items_detalle: [{ id: 9, name: 'Pizza Jamón y morrón', qty: 1, price: 12500 }, { id: 4, name: 'Pizza Muzzarella', qty: 1, price: 11000 }] },
   { id: '#EDS-10102', date: '11/12/2026', status: 'Entregado', zone: 'Nordelta', direccion: 'Av. de los Lagos 7000 - Nordelta', total: 41180, ship: 3500, discount: 0,
     items: 'Empanadas Carne a cuchillo x1, Pizza 4 quesos x2', items_detalle: [{ id: 19, name: 'Empanadas Carne a cuchillo', qty: 1, price: 15180 }, { id: 10, name: 'Pizza 4 quesos', qty: 2, price: 12500 }] },
   { id: '#EDS-09876', date: '04/12/2026', status: CANCELADO_CLIENTE, zone: 'Nordelta', direccion: 'Av. de los Lagos 7000 - Nordelta', total: 26500, ship: 3500, discount: 0,

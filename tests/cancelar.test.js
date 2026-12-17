@@ -1,11 +1,17 @@
 const test   = require('node:test');
 const assert = require('node:assert/strict');
 const fs     = require('node:fs');
-const { ORDER_STATUSES, CANCELADO_CLIENTE, ESTADOS_CANCELABLES, puedeCancelar, esCancelado, statusLabel, statusClass } = require('../js/pedidos.js');
+const { ORDER_STATUSES, CANCELADO_CLIENTE, ESTADOS_CANCELABLES, puedeCancelar, pedidoCancelable, esCancelado, statusLabel, statusClass } = require('../js/pedidos.js');
 
-test('el cliente puede cancelar hasta antes de Entregado', () => {
-  ['Pendiente', 'Recibido', 'En preparación', 'En camino', null].forEach(s => assert.equal(puedeCancelar(s), true, String(s)));
-  ['Entregado', 'Cancelado', CANCELADO_CLIENTE].forEach(s => assert.equal(puedeCancelar(s), false, s));
+test('el cliente puede cancelar solo en Recibido o En preparación', () => {
+  ['Recibido', 'En preparación'].forEach(s => assert.equal(puedeCancelar(s), true, s));
+  ['Pendiente', null, 'En camino', 'Entregado', 'Cancelado', CANCELADO_CLIENTE].forEach(s => assert.equal(puedeCancelar(s), false, String(s)));
+});
+
+test('los pedidos viejos (sin clave) no se pueden cancelar aunque digan Recibido', () => {
+  assert.equal(pedidoCancelable({ status: 'Recibido', clave_cliente: 'abc' }), true);
+  assert.equal(pedidoCancelable({ status: 'Recibido' }), false);
+  assert.equal(pedidoCancelable({ status: 'Entregado', clave_cliente: 'abc' }), false);
 });
 
 test('"Cancelado por el cliente" es un estado propio en el panel', () => {
