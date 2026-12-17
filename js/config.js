@@ -21,4 +21,4 @@ const STOCK_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxLnYRttoGyiH
 
 // Vista de prueba: en una copia publicada para revisar cambios (GitHub Pages) la web no se conecta a la base.
 // No guarda pedidos, cuentas ni direcciones, y no avisa a la planilla. En eldesiempre.com esto es siempre falso.
-const MODO_PRUEBA = typeof location !== 'undefined' && /\.github\.io$/.test(location.hostname);
+const MODO_PRUEBA = typeof location !== 'undefined' && /(\.github\.io|(^|\.)githack\.com)$/.test(location.hostname);
