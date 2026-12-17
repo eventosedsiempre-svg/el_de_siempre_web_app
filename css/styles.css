@@ -494,7 +494,7 @@ body.has-cart-bar .toast { bottom: 140px; }
 }
 
 /* ===== MEJORAS DEL RECORRIDO ===== */
-.hero-delivery { font-size: 13px; color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.08); border-radius: 100px; padding: 7px 14px; display: inline-block; margin: -14px 0 22px; }
+.hero-delivery { font-size: 13px; color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.08); border-radius: 100px; padding: 7px 14px; display: block; width: fit-content; margin: -14px 0 22px; }
 .card-qty { display: flex; align-items: center; gap: 6px; }
 .card-qty-num { min-width: 16px; text-align: center; font-weight: 600; font-size: 13px; }
 .add-btn-light { background: var(--cream); color: var(--black); border: 1px solid var(--border); }
