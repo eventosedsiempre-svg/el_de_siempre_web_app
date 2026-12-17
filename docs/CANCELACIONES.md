@@ -12,6 +12,9 @@ Dónde cancela el cliente:
 - Si no se puede desde la web (pedido viejo sin clave, otro navegador, sin conexión), le aparece un botón para pedirlo por WhatsApp.
 
 Qué pasa con el resto:
+- **Motivo:** el cliente elige uno de una lista corta (`MOTIVOS_CANCELACION` en `js/pedidos.js`) y sale en el detalle del panel.
+- **Aviso:** al cancelar le aparece "Avisanos por WhatsApp así no preparamos tu pedido", con el mensaje ya escrito.
+- **Ventas del panel:** no suman los pedidos cancelados.
 - **Stock:** no se descuenta nada (la planilla CONGELADOS EDS solo descuenta los Entregado).
 - **Planilla de pedidos:** el estado nuevo se copia solo, como los demás.
 

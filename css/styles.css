@@ -368,6 +368,13 @@ tr.order-row-cancelled td:nth-child(6) { opacity: 1; }
 .order-cancel-confirm { margin-top: 10px; padding: 12px; border-radius: var(--rs); background: #fef2f2; font-size: 13px; line-height: 1.45; }
 .order-cancel-confirm .order-cancel-btn { background: #dc2626; color: #fff; }
 .order-cancel-note { font-size: 12px; color: var(--gray); margin-top: 8px; line-height: 1.45; }
+.cancel-motivos { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.cancel-motivo { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: var(--rs); padding: 9px 10px; cursor: pointer; font-size: 13px; }
+.cancel-motivo:has(input:checked) { border-color: #dc2626; }
+.cancel-motivo input { accent-color: #dc2626; margin: 0; }
+.cancel-wa-btn { display: block; text-align: center; margin-top: 10px; }
+.order-cancel-link { display: block; margin: 6px 0 0 auto; background: none; border: none; color: #dc2626; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 0; font-family: 'DM Sans', sans-serif; }
+.prueba-banner a { color: #111; text-decoration: underline; }
 .confirm-cancel-link { background: none; border: none; color: var(--gray); text-decoration: underline; font-size: 12px; cursor: pointer; margin-top: 14px; font-family: 'DM Sans', sans-serif; }
 .form-row-street { grid-template-columns: 2fr 1fr; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin: 4px 0 8px; }

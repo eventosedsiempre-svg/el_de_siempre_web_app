@@ -105,7 +105,7 @@ async function init() {
     document.body.classList.add('modo-prueba');
     const aviso = document.createElement('div');
     aviso.className = 'prueba-banner';
-    aviso.textContent = 'Vista de prueba: podés recorrer todo, pero los pedidos no se cargan';
+    aviso.innerHTML = 'Vista de prueba: los pedidos no se cargan · <a href="#cliente" onclick="verComoCliente();return false">Ver como cliente</a>';
     document.body.prepend(aviso);
     const robots = document.createElement('meta');
     robots.name = 'robots'; robots.content = 'noindex, nofollow';
@@ -130,6 +130,7 @@ async function init() {
   loadSavedCart();
 
   document.getElementById('loadingScreen').style.display = 'none';
+  if (MODO_PRUEBA && location.hash === '#cliente') setTimeout(verComoCliente, 0);
 
   const sel = document.getElementById('zoneSelect');
   sel.innerHTML = '<option value="">Seleccioná tu zona de entrega...</option>';
@@ -1454,7 +1455,7 @@ async function showAccountTab(tab, el) {
       return;
     }
     // Solo los pedidos de esta cuenta (antes también buscaba por nombre y podía mostrar pedidos de otra persona)
-    myOrders = await selectOrders({ user_id: currentUser.id });
+    myOrders = currentUser.demo ? pedidosDeEjemplo : await selectOrders({ user_id: currentUser.id });
     renderMyOrders();
   }
 }
@@ -1474,6 +1475,7 @@ function renderMyOrders() {
           <div style="font-weight:600;font-size:13px;margin-top:3px">$${Number(o.total).toLocaleString('es-AR')}</div>
           <div class="order-row-more">Ver detalle ›</div>
           <button class="order-repeat-btn" onclick="event.stopPropagation();repeatOrder(${i})">↻ Repetir pedido</button>
+          ${puedeCancelar(o.status) ? `<button class="order-cancel-link" onclick="event.stopPropagation();cancelarDesdeLista(${i})">Cancelar pedido</button>` : ''}
         </div>
       </div>`).join('')
     : '<p style="color:var(--gray);font-size:14px">Todavía no tenés pedidos.</p>';
@@ -1534,27 +1536,80 @@ function mostrarCancelar(pedido, clave) {
   actions.style.display = 'block';
 }
 
+function cancelarDesdeLista(i) {
+  openMyOrder(i);
+  if (puedeCancelar(myOrders[i]?.status)) pedirConfirmacionCancelar();
+}
+
 function pedirConfirmacionCancelar() {
   const box = document.getElementById('odCancel');
   if (!box || !pedidoACancelar) return;
   box.innerHTML = `
     <div class="order-cancel-confirm">
-      ¿Cancelamos el pedido <b>${escapeHtml(pedidoACancelar.pedido.id)}</b>? No lo vamos a preparar.
-      <button class="order-cancel-btn" id="odCancelYes" onclick="cancelarPedidoCliente()">Sí, cancelar el pedido</button>
+      ¿Cancelamos el pedido <b>${escapeHtml(pedidoACancelar.pedido.id)}</b>? Contanos por qué:
+      <div class="cancel-motivos">
+        ${MOTIVOS_CANCELACION.map((m, i) => `<label class="cancel-motivo"><input type="radio" name="cancelMotivo" value="${i}" onchange="elegirMotivo()"> ${escapeHtml(m)}</label>`).join('')}
+      </div>
+      <input class="form-input" id="cancelMotivoOtro" placeholder="Contanos brevemente" maxlength="200" style="display:none;margin-top:6px">
+      <button class="order-cancel-btn" id="odCancelYes" onclick="cancelarPedidoCliente()" disabled>Sí, cancelar el pedido</button>
       <button class="btn-nav" style="width:100%;margin-top:8px" onclick="mostrarCancelar(pedidoACancelar.pedido, pedidoACancelar.clave)">No, dejarlo como está</button>
     </div>`;
+}
+
+function elegirMotivo() {
+  const i = Number(document.querySelector('input[name="cancelMotivo"]:checked')?.value);
+  const otro = document.getElementById('cancelMotivoOtro');
+  if (otro) otro.style.display = MOTIVOS_CANCELACION[i] === 'Otro motivo' ? 'block' : 'none';
+  const btn = document.getElementById('odCancelYes');
+  if (btn) btn.disabled = isNaN(i);
+}
+
+function motivoElegido() {
+  const i = Number(document.querySelector('input[name="cancelMotivo"]:checked')?.value);
+  const m = MOTIVOS_CANCELACION[i];
+  if (!m) return null;
+  if (m !== 'Otro motivo') return m;
+  const txt = document.getElementById('cancelMotivoOtro')?.value.trim();
+  return txt ? 'Otro: ' + txt : m;
+}
+
+// Después de cancelar: botón para que el cliente nos avise por WhatsApp con el pedido ya escrito
+function botonAvisoWhatsapp(pedido, motivo) {
+  const total = pedido.total != null ? ' (' + money(pedido.total) + ')' : '';
+  const msg = encodeURIComponent(`Hola! Cancelé mi pedido ${pedido.id}${total} desde la web.${motivo ? '\nMotivo: ' + motivo : ''}\nNo lo preparen, gracias!`);
+  const clickPrueba = MODO_PRUEBA ? ` onclick="event.preventDefault();showToast('En la web real esto abre WhatsApp con el mensaje escrito', 4000)"` : '';
+  return `<a class="wa-confirm-btn cancel-wa-btn" href="https://wa.me/${WA_NUMBER}?text=${msg}" target="_blank" rel="noopener"${clickPrueba}>💬 Avisanos por WhatsApp así no preparamos tu pedido</a>`;
+}
+
+// ----- Vista de prueba: entrar como un cliente de ejemplo para ver "Mis pedidos" -----
+const pedidosDeEjemplo = [
+  { id: '#EDS-10421', date: '17/12/2026', status: 'Recibido', zone: 'Nordelta', direccion: 'Av. de los Lagos 7000 - Nordelta', total: 63500, ship: 3500, discount: 0,
+    items: 'Pizza Muzzarella x3, Pizza Provolone x2', items_detalle: [{ id: 4, name: 'Pizza Muzzarella', qty: 3, price: 11000 }, { id: 8, name: 'Pizza Provolone', qty: 2, price: 12500 }] },
+  { id: '#EDS-10388', date: '16/12/2026', status: 'En preparación', zone: 'Retiro en local', direccion: 'Retiro en local', total: 49500, ship: 0, discount: 0,
+    items: 'Muzzarella x5 x1', items_detalle: [{ id: 1, name: 'Muzzarella x5', qty: 1, price: 49500 }] },
+  { id: '#EDS-10102', date: '11/12/2026', status: 'Entregado', zone: 'Nordelta', direccion: 'Av. de los Lagos 7000 - Nordelta', total: 41180, ship: 3500, discount: 0,
+    items: 'Empanadas Carne a cuchillo x1, Pizza 4 quesos x2', items_detalle: [{ id: 19, name: 'Empanadas Carne a cuchillo', qty: 1, price: 15180 }, { id: 10, name: 'Pizza 4 quesos', qty: 2, price: 12500 }] },
+  { id: '#EDS-09876', date: '04/12/2026', status: CANCELADO_CLIENTE, zone: 'Nordelta', direccion: 'Av. de los Lagos 7000 - Nordelta', total: 26500, ship: 3500, discount: 0,
+    items: 'Pizza Fugazzeta x2', items_detalle: [{ id: 6, name: 'Pizza Fugazzeta', qty: 2, price: 11500 }] },
+];
+
+function verComoCliente() {
+  if (!MODO_PRUEBA) return;
+  currentUser = { id: 'demo', demo: true, name: 'Cliente', last: 'de ejemplo', email: 'cliente@ejemplo.com', phone: '', zone: 'Nordelta' };
+  showPage('account');
 }
 
 async function cancelarPedidoCliente() {
   if (!pedidoACancelar) return;
   const { pedido, clave } = pedidoACancelar;
+  const motivo = motivoElegido();
   const btn = document.getElementById('odCancelYes');
   if (btn) { btn.disabled = true; btn.textContent = 'Cancelando...'; }
   let res;
   if (MODO_PRUEBA) {
     res = { ok: true, estado: CANCELADO_CLIENTE };
   } else {
-    const { data, error } = await sb.rpc('cancelar_pedido', { p_id: pedido.id, p_clave: clave, p_motivo: null });
+    const { data, error } = await sb.rpc('cancelar_pedido', { p_id: pedido.id, p_clave: clave, p_motivo: motivo });
     if (error) console.warn('cancelar_pedido falló:', error.message);
     res = error ? null : data;
   }
@@ -1566,7 +1621,8 @@ async function cancelarPedidoCliente() {
     const u = storageGet(LAST_ORDER_KEY);
     if (u && u.id === pedido.id && u.pedido) { u.pedido.status = CANCELADO_CLIENTE; storageSet(LAST_ORDER_KEY, u); }
     document.getElementById('odMeta').innerHTML = `${escapeHtml(pedido.date || '')} · <span class="order-status ${statusClass(CANCELADO_CLIENTE)}">${CANCELADO_CLIENTE}</span>`;
-    if (box) box.innerHTML = `<div class="order-cancel-note">Listo, cancelaste el pedido ${escapeHtml(pedido.id)}. No lo vamos a preparar.</div>`;
+    if (box) box.innerHTML = `<div class="order-cancel-note">Listo, cancelaste el pedido ${escapeHtml(pedido.id)}.</div>${botonAvisoWhatsapp(pedido, motivo)}`;
+    pedido.motivo_cancelacion = motivo;
     if (document.getElementById('myOrdersList')?.offsetParent) renderMyOrders();
     showToast('✓ Pedido cancelado');
     return;
@@ -2031,7 +2087,7 @@ async function updateAdminStats() {
     sb.from('profiles').select('created_at').order('created_at', { ascending: false }),
   ]);
 
-  const totalSales = (orders || []).reduce((a, o) => a + (o.total || 0), 0);
+  const totalSales = (orders || []).filter(o => !esCancelado(o.status)).reduce((a, o) => a + (o.total || 0), 0);
   const today      = new Date().toLocaleDateString('es-AR');
 
   ['adminUserCount', 'cusTotal'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = userCount || 0; });

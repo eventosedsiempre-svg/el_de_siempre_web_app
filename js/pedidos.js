@@ -12,6 +12,15 @@ const CANCELADO_CLIENTE = 'Cancelado por el cliente';
 // Tiene que coincidir con estados_cancelables() en supabase/cancelaciones.sql, que es la que manda.
 const ESTADOS_CANCELABLES = ['Pendiente', 'Recibido', 'En preparación', 'En camino'];
 
+// Opciones que ve el cliente al cancelar (se guardan en motivo_cancelacion y salen en el detalle del panel)
+const MOTIVOS_CANCELACION = [
+  'Me equivoqué al armar el pedido',
+  'Quiero cambiar productos o cantidades',
+  'No voy a estar para recibirlo o retirarlo',
+  'Ya no lo necesito',
+  'Otro motivo',
+];
+
 function puedeCancelar(status) {
   return ESTADOS_CANCELABLES.includes(status || 'Pendiente');
 }
@@ -101,5 +110,5 @@ function escapeHtml(str) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { ORDER_STATUSES, CANCELADO_CLIENTE, ESTADOS_CANCELABLES, puedeCancelar, esCancelado, statusLabel, statusClass, parseOrderItems, buildRepeatItems, splitStreetNumber, formatAddress, sameAddress, escapeHtml };
+  module.exports = { ORDER_STATUSES, CANCELADO_CLIENTE, ESTADOS_CANCELABLES, MOTIVOS_CANCELACION, puedeCancelar, esCancelado, statusLabel, statusClass, parseOrderItems, buildRepeatItems, splitStreetNumber, formatAddress, sameAddress, escapeHtml };
 }

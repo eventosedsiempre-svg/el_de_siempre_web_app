@@ -31,3 +31,9 @@ test('un pedido cancelado por el cliente no descuenta stock', () => {
   assert.match(src, /const ESTADO_ENTREGADO = 'Entregado';/);
   assert.match(src, /p\.estado === ESTADO_ENTREGADO/);
 });
+
+test('hay motivos de cancelación y el último es "Otro motivo"', () => {
+  const { MOTIVOS_CANCELACION } = require('../js/pedidos.js');
+  assert.ok(MOTIVOS_CANCELACION.length >= 3);
+  assert.equal(MOTIVOS_CANCELACION.at(-1), 'Otro motivo');
+});
