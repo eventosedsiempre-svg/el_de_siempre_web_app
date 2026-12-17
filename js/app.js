@@ -42,7 +42,28 @@ const CART_MAX_AGE_MS  = 30 * 24 * 60 * 60 * 1000;   // un carrito de hace más 
 // TRANSICIÓN: mientras no se corra supabase/seguridad.sql, la base puede aceptar pedidos solo con la clave
 // anónima. Estas funciones prueban primero con la sesión del usuario y, si falla, como antes.
 // Una vez corrido el SQL se pueden simplificar a usar solo `sb`.
+// Cliente de mentira para la vista de prueba: responde vacío a todo y no escribe nada
+function clientePrueba() {
+  const vacio = { data: [], error: null, count: 0 };
+  const cadena = () => new Proxy(function () {}, {
+    get: (_, k) => k === 'then' ? (ok => Promise.resolve(vacio).then(ok)) : cadena,
+    apply: () => cadena(),
+  });
+  const authVacio = async () => ({ data: { session: null, user: null }, error: { message: 'Vista de prueba: las cuentas no funcionan acá' } });
+  return {
+    from: () => cadena(),
+    rpc: async () => ({ data: false, error: null }),
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signInWithPassword: authVacio, signUp: authVacio, resetPasswordForEmail: authVacio, updateUser: authVacio,
+      signOut: async () => ({ error: null }),
+    },
+  };
+}
+
 function anonFetch(path, opts = {}) {
+  if (MODO_PRUEBA) return Promise.resolve(new Response(opts.method && opts.method !== 'GET' ? '' : '[]', { status: 200 }));
   return fetch(SUPABASE_URL + '/rest/v1/' + path, {
     ...opts,
     headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY, 'Content-Type': 'application/json', ...(opts.headers || {}) },
@@ -80,7 +101,17 @@ async function init() {
   const isRecovery   = urlHash.get('type') === 'recovery';
   const recoveryFail = !!urlHash.get('error_code');
 
-  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  if (MODO_PRUEBA) {
+    document.body.classList.add('modo-prueba');
+    const aviso = document.createElement('div');
+    aviso.className = 'prueba-banner';
+    aviso.textContent = 'Vista de prueba: podés recorrer todo, pero los pedidos no se cargan';
+    document.body.prepend(aviso);
+    const robots = document.createElement('meta');
+    robots.name = 'robots'; robots.content = 'noindex, nofollow';
+    document.head.appendChild(robots);
+  }
+  sb = MODO_PRUEBA ? clientePrueba() : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
       storage: window.sessionStorage,
       autoRefreshToken: true,
@@ -122,6 +153,14 @@ async function init() {
 
   renderHomeCats();
   renderFeaturedProducts();
+  renderZoneList();
+  const year = document.getElementById('footerYear');
+  if (year) year.textContent = new Date().getFullYear();
+  ['ckName', 'ckLast', 'ckEmail', 'ckPhone'].forEach(id => document.getElementById(id)?.addEventListener('input', e => {
+    e.target.classList.remove('input-error');
+    const err = e.target.parentElement.querySelector('.field-error');
+    if (err) err.textContent = '';
+  }));
   renderShopCats();
   renderShopProducts(products);
   renderProductEditList();
@@ -267,7 +306,7 @@ function renderHomeCats() {
     <div class="cat-card" onclick="${c.name === 'CATERING' ? "showPage('catering')" : `filterAndShow('${c.name}')`}">
       <div class="cat-emoji">${c.emoji}</div>
       <div class="cat-name">${c.label}</div>
-      <div class="cat-count">${c.name === 'CATERING' ? 'Consultar' : products.filter(p => p.cat === c.name).length + ' items'}</div>
+      <div class="cat-count">${c.name === 'CATERING' ? 'Consultar' : cantidadTexto(products.filter(p => p.cat === c.name).length, 'producto', 'productos')}</div>
     </div>`).join('');
 }
 
@@ -288,7 +327,7 @@ function renderShopCats() {
     <div class="cat-card${c.name === currentFilter ? ' active' : ''}" onclick="setFilter('${c.name}',this)">
       <div class="cat-emoji">${c.emoji}</div>
       <div class="cat-name">${c.label || c.name}</div>
-      <div class="cat-count">${c.name === 'Todos' ? products.length + ' items' : c.name === 'CATERING' ? 'Consultar' : products.filter(p => p.cat === c.name).length}</div>
+      <div class="cat-count">${c.name === 'Todos' ? cantidadTexto(products.length, 'producto', 'productos') : c.name === 'CATERING' ? 'Consultar' : products.filter(p => p.cat === c.name).length}</div>
     </div>`).join('');
 }
 
@@ -310,10 +349,38 @@ function productCard(p) {
         <div class="product-desc">${p.desc || ''}</div>
         <div class="product-footer">
           <div class="product-price">${promo.price}</div>
-          <button class="add-btn" onclick="event.stopPropagation();addToCart(${p.id})">+</button>
+          <div class="card-qty" data-pid="${p.id}" onclick="event.stopPropagation()">${cardQtyHtml(p)}</div>
         </div>
       </div>
     </div>`;
+}
+
+// Botón de la tarjeta: "+" si no está en el carrito, "− n +" si ya está (los packs para armar siempre abren el modal)
+function cardQtyHtml(p) {
+  const n = p.armar ? 0 : (cart.find(x => x.key === String(p.id))?.qty || 0);
+  if (!n) return `<button class="add-btn" onclick="addToCart(${p.id})" aria-label="Sumar ${escapeHtml(p.name)}">+</button>`;
+  return `<button class="add-btn add-btn-light" onclick="changeQty('${p.id}',-1)" aria-label="Sacar uno">−</button><span class="card-qty-num">${n}</span><button class="add-btn" onclick="changeQty('${p.id}',1)" aria-label="Sumar uno">+</button>`;
+}
+
+function refreshCardSteppers() {
+  document.querySelectorAll('.card-qty[data-pid]').forEach(el => {
+    const p = products.find(x => x.id === Number(el.dataset.pid));
+    if (p) el.innerHTML = cardQtyHtml(p);
+  });
+}
+
+// Barra fija de abajo "Ver carrito · n · $X" (solo en la tienda y el inicio, con algo en el carrito)
+function renderCartBar() {
+  const bar = document.getElementById('cartBar');
+  if (!bar) return;
+  const n = cart.reduce((a, b) => a + b.qty, 0);
+  const page = document.querySelector('.page.active')?.id;
+  const mostrar = n > 0 && (page === 'page-home' || page === 'page-shop');
+  bar.style.display = mostrar ? 'flex' : 'none';
+  document.body.classList.toggle('has-cart-bar', mostrar);
+  if (!mostrar) return;
+  document.getElementById('cartBarCount').textContent = cantidadTexto(n, 'producto', 'productos');
+  document.getElementById('cartBarTotal').textContent = money(cartTotals().totalSinEnvio);
 }
 
 function renderShopProducts(list) {
@@ -497,7 +564,7 @@ function addToCart(id, qty = 1, silent = false, gustos = null) {
   if (ex) ex.qty += qty;
   else cart.push({ ...p, key, qty, ...(gustos ? { gustos } : {}) });
   updateCartUI();
-  if (!silent) showToast('✓ Sumaste ' + p.name + ' al carrito');
+  if (!silent) showToast('✓ Sumaste ' + p.name);
   return true;
 }
 
@@ -577,6 +644,7 @@ function updateCartUI() {
       <div class="empty-cart">
         <div style="font-size:44px;margin-bottom:9px">🛒</div>
         <p>Tu carrito está vacío</p>
+        <button class="repeat-last-btn empty-cta" onclick="closeCart();showPage('shop')">Ver productos →</button>
         ${ultimo ? `
           <button class="repeat-last-btn" onclick="repeatLastOrder()">↻ Repetir mi último pedido</button>
           <div class="repeat-last-meta">${escapeHtml(ultimo.fecha || '')}${resumen ? ' · ' + escapeHtml(resumen.length > 90 ? resumen.slice(0, 90) + '…' : resumen) : ''}</div>` : ''}
@@ -609,6 +677,9 @@ function updateCartUI() {
   document.getElementById('cartTotal').textContent       = selectedZoneKey === '' ? 'Ver en checkout' : money(getTotal(t));
   renderFreeShipBar(t);
   updateOrderSummary();
+  refreshCardSteppers();
+  renderCartBar();
+  if (!cart.length && document.getElementById('page-checkout')?.classList.contains('active')) checkoutSinProductos();
   saveCart();
 }
 
@@ -726,12 +797,9 @@ function goCheckout() {
 
   // Resetear pasos al estado inicial
   selectedZoneKey = '';
-  document.getElementById('ck2').className = 'ck-step active';
-  document.getElementById('ck3').className = 'ck-step';
-  document.getElementById('ck4').className = 'ck-step';
-  document.getElementById('ckStep2').style.display = 'block';
-  document.getElementById('ckStep3').style.display = 'none';
-  document.getElementById('ckStep4').style.display = 'none';
+  setCkStep(2);
+  mostrarErroresDatos({});
+  document.getElementById('ckGuestNote').style.display = currentUser ? 'none' : 'block';
   document.getElementById('zoneInfo').style.display    = 'none';
   document.getElementById('addressCard').style.display = 'none';
 
@@ -813,13 +881,57 @@ function onZoneChange() {
   updateCartUI();
 }
 
+// Si el carrito queda vacío durante el checkout, se vuelve a la tienda
+function checkoutSinProductos() {
+  closeCart();
+  showPage('shop');
+  showToast('Tu carrito quedó vacío. Elegí tus productos y volvé a finalizar.', 4500);
+}
+
+function mostrarErroresDatos(errores) {
+  const campos = { nombre: ['ckName', 'errNombre'], apellido: ['ckLast', 'errApellido'], email: ['ckEmail', 'errEmail'], telefono: ['ckPhone', 'errTelefono'] };
+  let primero = null;
+  Object.entries(campos).forEach(([k, [inputId, errId]]) => {
+    const input = document.getElementById(inputId), err = document.getElementById(errId);
+    if (input) input.classList.toggle('input-error', !!errores[k]);
+    if (err) err.textContent = errores[k] || '';
+    if (errores[k] && !primero) primero = input;
+  });
+  if (primero) primero.focus();
+}
+
+function datosCliente() {
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  return { nombre: v('ckName'), apellido: v('ckLast'), email: v('ckEmail'), telefono: v('ckPhone') };
+}
+
+function setCkStep(step) {
+  [2, 3, 4].forEach(n => {
+    document.getElementById('ck' + n).className = 'ck-step' + (n < step ? ' done' : n === step ? ' active' : '');
+    document.getElementById('ckStep' + n).style.display = n === step ? 'block' : 'none';
+  });
+  window.scrollTo(0, 0);
+}
+
+function ckBack(step) { setCkStep(step); }
+
+// "Revisá tu pedido" del último paso
+function renderCheckoutReview() {
+  const d = datosCliente();
+  const zone = ZONES[selectedZoneKey];
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set('revDatos', escapeHtml(`${d.nombre} ${d.apellido}`.trim()) + '<br>' + escapeHtml(d.email) + ' · ' + escapeHtml(d.telefono));
+  set('revEntrega', zone?.pickup ? 'Retirás en Rincón de Milberg (Tigre)' : escapeHtml(formatAddress(getCheckoutAddress())) + '<br>' + escapeHtml(zone?.name || ''));
+  set('revDia', fechaEntregaTexto(proximoViernes(new Date())).replace(/^v/, 'V'));
+  set('revItems', cartTotals().items.map(i => escapeHtml(`${i.name} x${i.qty}`)).join('<br>'));
+}
+
 function ckNext(step) {
   if (step === 2) {
-    if (!document.getElementById('ckName').value) { showToast('❌ Ingresá tu nombre'); return; }
-    document.getElementById('ck2').className = 'ck-step done';
-    document.getElementById('ck3').className = 'ck-step active';
-    document.getElementById('ckStep2').style.display = 'none';
-    document.getElementById('ckStep3').style.display = 'block';
+    const errores = validarDatosCliente(datosCliente());
+    mostrarErroresDatos(errores);
+    if (Object.keys(errores).length) return;
+    setCkStep(3);
   } else if (step === 3) {
     if (!selectedZoneKey) { showToast('❌ Seleccioná tu zona de entrega'); return; }
     const zone = ZONES[selectedZoneKey];
@@ -840,19 +952,18 @@ function ckNext(step) {
       currentUser.depto  = depto;
       currentUser.delivery_notes = notes;
     }
-    document.getElementById('ck3').className = 'ck-step done';
-    document.getElementById('ck4').className = 'ck-step active';
-    document.getElementById('ckStep3').style.display = 'none';
-    document.getElementById('ckStep4').style.display = 'block';
+    renderCheckoutReview();
+    setCkStep(4);
   }
 }
 
 function selectPay(el) {
-  document.querySelectorAll('.pay-opt').forEach(x => x.classList.remove('selected'));
+  document.querySelectorAll('#ckStep4 .pay-opt').forEach(x => x.classList.remove('selected'));
   el.classList.add('selected');
 }
 
 async function confirmOrder() {
+  if (!cart.length) { checkoutSinProductos(); return; }
   const btn = document.querySelector('#ckStep4 .checkout-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Procesando...'; }
 
@@ -914,8 +1025,19 @@ async function confirmOrder() {
     if (addr) await saveCheckoutAddress(addr);
 
     document.getElementById('orderNum').textContent = num;
-    const msg = encodeURIComponent(mensajeWhatsappPedido(num, total, zoneName, cart));
-    document.getElementById('waConfirmBtn').href = 'https://wa.me/' + WA_NUMBER + '?text=' + msg;
+    const transferencia = !document.querySelector('#ckStep4 .pay-opt.selected')?.textContent.includes('Efectivo');
+    const diaEntrega    = fechaEntregaTexto(proximoViernes(new Date()));
+    document.getElementById('confirmTotal').textContent = money(total);
+    document.getElementById('confirmDia').textContent   = diaEntrega.replace(/^v/, 'V');
+    document.getElementById('confirmZona').textContent  = esRetiro ? 'Retiro en Rincón de Milberg' : zoneName;
+    document.getElementById('confirmTransfer').style.display = transferencia ? 'flex' : 'none';
+    document.getElementById('confirmCash').style.display     = transferencia ? 'none' : 'block';
+    const msg = encodeURIComponent(mensajeWhatsappPedido(num, total, zoneName, cart) +
+      (transferencia ? '\nPago por transferencia, te mando el comprobante.' : '\nPago en efectivo al recibir.'));
+    const waBtn = document.getElementById('waConfirmBtn');
+    waBtn.href = 'https://wa.me/' + WA_NUMBER + '?text=' + msg;
+    waBtn.textContent = transferencia ? '💬 Mandar comprobante por WhatsApp' : '💬 Seguir por WhatsApp';
+    waBtn.onclick = MODO_PRUEBA ? (e => { e.preventDefault(); showToast('En la web real esto abre WhatsApp con el pedido cargado', 4000); }) : null;
 
     storageSet(LAST_ORDER_KEY, { id: num, fecha, items: serializeCart(cart), texto: itemsList });
     cart = [];
@@ -1822,7 +1944,7 @@ async function updateOrderStatus(id, status) {
 // Le avisa a la planilla CONGELADOS EDS que descuente el stock (docs/STOCK-PEDIDOS.md).
 // Si el aviso falla no pasa nada: la planilla igual revisa sola cada 15 minutos.
 function avisarStock() {
-  if (typeof STOCK_WEBHOOK_URL === 'undefined' || !STOCK_WEBHOOK_URL) return;
+  if (typeof STOCK_WEBHOOK_URL === 'undefined' || !STOCK_WEBHOOK_URL || MODO_PRUEBA) return;
   fetch(STOCK_WEBHOOK_URL, { mode: 'no-cors' }).catch(e => console.warn('Aviso de stock no llegó:', e));
 }
 
@@ -1873,13 +1995,33 @@ function embedVideo(slot) {
 }
 
 // ===== NAVEGACIÓN =====
+function copyAlias(btn) {
+  const listo = () => { btn.textContent = '✓ Copiado'; setTimeout(() => { btn.textContent = 'Copiar alias'; }, 2500); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText('eds.eventos').then(listo, () => showToast('Alias: eds.eventos'));
+  else showToast('Alias: eds.eventos');
+}
+
+function renderZoneList() {
+  const el = document.getElementById('zoneList');
+  if (!el) return;
+  el.innerHTML = Object.values(ZONES).filter(z => !z.pickup)
+    .map(z => `<li><span>${escapeHtml(z.name)}</span><span>${money(z.cost)}</span></li>`).join('') +
+    `<li class="zone-list-free"><span>Pedidos desde ${money(FREE_SHIPPING_MIN)}</span><span>Gratis</span></li>`;
+}
+
 function showPage(page) {
   if (page === 'admin' && !isAdmin) page = 'adminlogin';
   if (page === 'adminlogin' && isAdmin) page = 'admin';
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-' + page).classList.add('active');
   window.scrollTo(0, 0);
-  if (page === 'shop')    { renderShopCats(); renderShopProducts(products); }
+  if (page === 'shop') {
+    currentFilter = 'Todos';
+    const title = document.getElementById('shopTitle');
+    if (title) title.textContent = 'Todos los productos';
+    renderShopCats(); renderShopProducts(products);
+  }
+  renderCartBar();
   if (page === 'admin')   { renderProductEditList(); renderAllOrdersTable(); updateAdminStats(); }
   if (page === 'account') {
     updateNavForUser();

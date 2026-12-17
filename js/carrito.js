@@ -103,6 +103,43 @@ function mensajeWhatsappPedido(num, total, zona, items) {
     (lineas.length ? '\nMi pedido:\n' + lineas.join('\n') : '') + '\n¡Gracias!';
 }
 
+// Viernes de entrega para un pedido hecho en `fecha`: de lunes a jueves, el viernes de esa semana;
+// viernes, sábado o domingo, el viernes siguiente. (Hora de corte: a definir.)
+function proximoViernes(fecha) {
+  const d = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+  const dia = d.getDay(); // 0 domingo … 5 viernes … 6 sábado
+  let suma = (5 - dia + 7) % 7;
+  if (dia === 5 || dia === 6 || dia === 0) suma = suma === 0 ? 7 : suma;
+  d.setDate(d.getDate() + suma);
+  return d;
+}
+
+// "viernes 19/12"
+function fechaEntregaTexto(fecha) {
+  const dd = String(fecha.getDate()).padStart(2, '0');
+  const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+  return `viernes ${dd}/${mm}`;
+}
+
+// Revisa los datos del paso "Datos" del checkout. Devuelve { campo: 'mensaje' } con lo que falta.
+function validarDatosCliente({ nombre, apellido, email, telefono } = {}) {
+  const errores = {};
+  if (!String(nombre || '').trim())   errores.nombre   = 'Ingresá tu nombre';
+  if (!String(apellido || '').trim()) errores.apellido = 'Ingresá tu apellido';
+  const mail = String(email || '').trim();
+  if (!mail) errores.email = 'Ingresá tu email';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) errores.email = 'Revisá el email, parece incompleto';
+  const digitos = String(telefono || '').replace(/\D/g, '');
+  if (!digitos) errores.telefono = 'Ingresá tu celular, te escribimos por WhatsApp';
+  else if (digitos.length < 8 || digitos.length > 15) errores.telefono = 'Revisá el número de celular';
+  return errores;
+}
+
+// "1 producto" / "5 productos"
+function cantidadTexto(n, singular, plural) {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { mensajeWhatsappPedido, cartKey, nombreGusto, gustosTexto, gustosDisponibles, validarGustos, serializeCart, restoreCart, envioGratisInfo };
+  module.exports = { mensajeWhatsappPedido, cartKey, nombreGusto, gustosTexto, gustosDisponibles, validarGustos, serializeCart, restoreCart, envioGratisInfo, proximoViernes, fechaEntregaTexto, validarDatosCliente, cantidadTexto };
 }

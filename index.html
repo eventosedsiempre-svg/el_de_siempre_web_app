@@ -42,6 +42,12 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<!-- BARRA FIJA DEL CARRITO (celular) -->
+<button class="cart-bar" id="cartBar" onclick="openCart()" style="display:none">
+  <span>🛒 Ver carrito · <span id="cartBarCount">0</span></span>
+  <strong id="cartBarTotal">$0</strong>
+</button>
+
 <!-- WHATSAPP FLOTANTE -->
 <div class="wa-float">
   <div class="wa-tooltip">¡Escribinos por WhatsApp!</div>
@@ -113,6 +119,7 @@
         <p style="color:var(--accent);font-size:13px;font-weight:600;letter-spacing:0.5px;margin-bottom:10px">— LA COMIDA DE SIEMPRE, CUANDO MÁS LA NECESITÁS</p>
         <h1 class="hero-title">Lo casero tiene<br><em>otro sabor.</em></h1>
         <p class="hero-sub">Pizzas, empanadas y tartas artesanales, listas para calentar. Y cuando querés celebrar en grande, estamos para eso también.</p>
+        <p class="hero-delivery">📅 Entregamos los viernes · envío gratis desde $150.000</p>
         <button class="btn-primary" onclick="showPage('shop')">Ver productos →</button>
         <button class="btn-secondary" onclick="showPage('catering')">Eventos</button>
       </div>
@@ -133,21 +140,21 @@
     </div>
   </section>
 
-  <section class="categories-bg">
-    <div class="section-inner">
-      <div class="section-label">Explorá por categoría</div>
-      <h2 class="section-title">Toda la carta</h2>
-      <p class="section-sub">Seleccioná una categoría para ver los productos</p>
-      <div class="cats-grid" id="homeCats"></div>
-    </div>
-  </section>
-
   <section>
     <div class="section-inner">
       <div class="section-label">Lo más pedido</div>
       <h2 class="section-title">Destacados</h2>
       <p class="section-sub">Los favoritos de nuestros clientes</p>
       <div class="products-grid" id="featuredProducts"></div>
+    </div>
+  </section>
+
+  <section class="categories-bg">
+    <div class="section-inner">
+      <div class="section-label">Explorá por categoría</div>
+      <h2 class="section-title">Toda la carta</h2>
+      <p class="section-sub">Seleccioná una categoría para ver los productos</p>
+      <div class="cats-grid" id="homeCats"></div>
     </div>
   </section>
 
@@ -176,7 +183,7 @@
       <div class="steps-grid">
         <div class="step"><div class="step-num">01</div><h3>Elegís</h3><p>Navegás el catálogo y elegís lo que querés.</p></div>
         <div class="step"><div class="step-num">02</div><h3>Pedís</h3><p>Checkout en menos de 2 minutos.</p></div>
-        <div class="step"><div class="step-num">03</div><h3>Llega</h3><p>Hacemos el envio todos los viernes.</p></div>
+        <div class="step"><div class="step-num">03</div><h3>Llega</h3><p>Hacemos el envío todos los viernes.</p></div>
         <div class="step"><div class="step-num">04</div><h3>Disfrutás</h3><p>Calentás y tenés comida casera lista.</p></div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;border-top:1px solid rgba(255,255,255,0.1);margin-top:36px;padding-top:28px">
@@ -191,14 +198,14 @@
       <div class="zone-inner">
         <div class="zone-text">
           <div class="zone-badge">Zona Norte GBA y alrededores</div>
-          <h2>listo para <em>disfrutar</em></h2>
+          <h2>Listo para <em>disfrutar</em></h2>
           <div class="zone-feature">
             <div class="zone-feature-icon">📍</div>
-            <div><h3>Zona de cobertura</h3><p>Llegamos a tu hogar con nuestros productos.</p></div>
+            <div><h3>Zona de cobertura</h3><p>Llegamos a tu casa. Costo del envío por zona:</p><ul class="zone-list" id="zoneList"></ul></div>
           </div>
           <div class="zone-feature">
             <div class="zone-feature-icon">🍕</div>
-            <div><h3>Nuestro punto de retiro</h3><p>Tigre</p></div>
+            <div><h3>Nuestro punto de retiro</h3><p>Rincón de Milberg, Tigre · gratis</p></div>
           </div>
           <div class="zone-feature">
             <div class="zone-feature-icon">?</div>
@@ -321,7 +328,7 @@
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© 2024 El de Siempre. Todos los derechos reservados.</span>
+        <span>© <span id="footerYear">2026</span> El de Siempre. Todos los derechos reservados.</span>
         <span>Hecho con ❤️ en Zona Norte</span>
       </div>
     </div>
@@ -332,7 +339,7 @@
 <div class="page" id="page-shop">
   <div style="max-width:1200px;margin:0 auto;padding:24px 5vw 56px">
     <input class="form-input" style="margin-bottom:16px;font-size:14px;padding:12px 16px" placeholder="Buscar productos..." oninput="filterProducts(this.value)" id="searchInput">
-    <div class="cats-grid" id="shopCats" style="margin-bottom:22px"></div>
+    <div class="cats-grid shop-cats" id="shopCats" style="margin-bottom:22px"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <div style="font-family:'Fraunces',serif;font-size:20px;font-weight:700" id="shopTitle">Todos los productos</div>
       <span style="font-size:13px;color:var(--gray)" id="productCount"></span>
@@ -453,14 +460,15 @@
 
       <!-- Paso 2: Datos personales -->
       <div id="ckStep2">
+        <p class="ck-guest-note" id="ckGuestNote">No necesitás cuenta para comprar. Completá tus datos y listo.</p>
         <div class="section-card">
           <h3>👤 Datos personales</h3>
           <div class="form-row">
-            <div class="form-group"><label>Nombre <span class="req">*</span></label><input class="form-input" placeholder="Juan" id="ckName"></div>
-            <div class="form-group"><label>Apellido <span class="req">*</span></label><input class="form-input" placeholder="García" id="ckLast"></div>
+            <div class="form-group"><label>Nombre <span class="req">*</span></label><input class="form-input" placeholder="Juan" id="ckName" autocomplete="given-name"><div class="field-error" id="errNombre"></div></div>
+            <div class="form-group"><label>Apellido <span class="req">*</span></label><input class="form-input" placeholder="García" id="ckLast" autocomplete="family-name"><div class="field-error" id="errApellido"></div></div>
           </div>
-          <div class="form-group"><label>Email <span class="req">*</span></label><input class="form-input" placeholder="juan@email.com" type="email" id="ckEmail"></div>
-          <div class="form-group"><label>Teléfono</label><input class="form-input" placeholder="+54 11 0000-0000" id="ckPhone"></div>
+          <div class="form-group"><label>Email <span class="req">*</span></label><input class="form-input" placeholder="juan@email.com" type="email" id="ckEmail" autocomplete="email" inputmode="email"><div class="field-error" id="errEmail"></div></div>
+          <div class="form-group"><label>Celular (WhatsApp) <span class="req">*</span></label><input class="form-input" placeholder="11 3311-1207" id="ckPhone" type="tel" autocomplete="tel" inputmode="tel"><div class="field-error" id="errTelefono"></div></div>
         </div>
         <button class="checkout-btn" onclick="ckNext(2)">Continuar →</button>
       </div>
@@ -498,10 +506,18 @@
           </div>
         </div>
         <button class="checkout-btn" onclick="ckNext(3)">Continuar →</button>
+        <button class="ck-back-btn" onclick="ckBack(2)">← Volver a tus datos</button>
       </div>
 
       <!-- Paso 4: Pago -->
       <div id="ckStep4" style="display:none">
+        <div class="section-card ck-review">
+          <h3>📝 Revisá tu pedido</h3>
+          <div class="ck-review-row"><div><div class="ck-review-label">Tus datos</div><div id="revDatos"></div></div><button class="ck-change" onclick="ckBack(2)">Cambiar</button></div>
+          <div class="ck-review-row"><div><div class="ck-review-label">Entrega</div><div id="revEntrega"></div></div><button class="ck-change" onclick="ckBack(3)">Cambiar</button></div>
+          <div class="ck-review-row"><div><div class="ck-review-label">Llega</div><div id="revDia"></div></div></div>
+          <div class="ck-review-row"><div><div class="ck-review-label">Productos</div><div id="revItems"></div></div><button class="ck-change" onclick="openCart()">Cambiar</button></div>
+        </div>
         <div class="section-card">
           <h3>💳 Medio de pago</h3>
           <div class="pay-opts">
@@ -510,6 +526,7 @@
           </div>
         </div>
         <button class="checkout-btn" style="background:var(--accent)" onclick="confirmOrder()">✓ Confirmar pedido</button>
+        <button class="ck-back-btn" onclick="ckBack(3)">← Volver a la entrega</button>
       </div>
     </div>
 
@@ -539,8 +556,17 @@
     <h2>¡Pedido confirmado!</h2>
     <p>Gracias por tu compra. Te avisamos por WhatsApp cuando salga tu pedido.</p>
     <div class="order-num" id="orderNum">#EDS-00001</div>
-    <br>
-    <a class="wa-confirm-btn" id="waConfirmBtn" href="https://wa.me/5491133111207" target="_blank">💬 Seguir por WhatsApp</a>
+    <div class="confirm-box">
+      <div class="confirm-line"><span>Total</span><strong id="confirmTotal">—</strong></div>
+      <div class="confirm-line"><span>Llega</span><strong id="confirmDia">—</strong></div>
+      <div class="confirm-line"><span>Entrega</span><strong id="confirmZona">—</strong></div>
+      <div class="confirm-pay" id="confirmTransfer">
+        <div>Transferí al alias <strong>eds.eventos</strong> hoy o el día del envío.</div>
+        <button class="copy-btn" onclick="copyAlias(this)">Copiar alias</button>
+      </div>
+      <div class="confirm-pay" id="confirmCash" style="display:none">Pagás en efectivo cuando te entregamos.</div>
+    </div>
+    <a class="wa-confirm-btn" id="waConfirmBtn" href="https://wa.me/5491133111207" target="_blank" rel="noopener">💬 Seguir por WhatsApp</a>
     <br><br>
     <button class="btn-nav" onclick="showPage('home')">Volver al inicio</button>
   </div>

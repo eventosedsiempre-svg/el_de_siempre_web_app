@@ -18,3 +18,7 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // en el panel, la web le avisa para que descuente el stock al instante. Vacío = no avisa (igual corre cada 15 min).
 // Es público a propósito: el aviso no lleva datos, la planilla lee los pedidos de Supabase con su propia clave.
 const STOCK_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxLnYRttoGyiHLBaog8iIfMKxGS9mQ0jv59leWOUyhkJN-6aLNq8C_5EZ07ELHh1rYD/exec';
+
+// Vista de prueba: en una copia publicada para revisar cambios (GitHub Pages) la web no se conecta a la base.
+// No guarda pedidos, cuentas ni direcciones, y no avisa a la planilla. En eldesiempre.com esto es siempre falso.
+const MODO_PRUEBA = typeof location !== 'undefined' && /\.github\.io$/.test(location.hostname);
